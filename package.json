@@ -1,16 +1,13 @@
 {
+  "name": "rovado",
+  "private": true,
   "type": "module",
   "scripts": {
-    "test": "node scripts/e2e-audit.js"
-  },
-  "dependencies": {
-    "axios": "^1.20.0",
-    "lucide-react": "^1.40.0",
-    "react-router-dom": "^7.18.3"
-  },
-  "devDependencies": {
-    "autoprefixer": "^10.5.4",
-    "postcss": "^8.5.28",
-    "tailwindcss": "^3.4.19"
+    "setup": "npm ci --prefix backend && npm ci --prefix frontend && npm ci --prefix tests",
+    "dev": "npm run stack --prefix tests",
+    "build": "npm run build --prefix frontend",
+    "check": "npm run check --prefix frontend",
+    "test": "npm test --prefix frontend && npm run test:db --prefix tests",
+    "test:e2e": "npm run e2e --prefix tests"
   }
 }
