@@ -35,7 +35,7 @@ export function Toaster() {
     <div
       role="status"
       aria-live="polite"
-      className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom)+var(--buy-bar))] z-50 flex flex-col items-center gap-2 px-3 md:bottom-6"
+      className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-nav)+var(--buy-bar)+1rem)] z-50 flex flex-col items-center gap-2 px-3 md:bottom-6"
     >
       {list.map((x) => (
         <div

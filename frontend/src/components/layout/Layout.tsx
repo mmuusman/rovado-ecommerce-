@@ -114,7 +114,7 @@ export function Layout() {
   }, [userId]); // the guest list stays if this fails
   const focused = pathname === "/checkout";
   return (
-    <div className="flex min-h-dvh flex-col pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:pb-0">
+    <div className="flex min-h-dvh flex-col pb-[var(--bottom-nav)] md:pb-0">
       <a
         href="#main"
         className="absolute left-2 top-2 z-50 -translate-y-20 rounded-control bg-navy px-4 py-3 font-semibold text-white focus:translate-y-0"

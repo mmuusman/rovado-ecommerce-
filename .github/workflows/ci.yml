@@ -1,0 +1,96 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  NODE_VERSION: 26
+jobs:
+  code:
+    name: Types, lint, format, unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci --prefix frontend
+      - run: npm run check --prefix frontend
+      - run: npm test --prefix frontend
+  security:
+    name: Secrets and known vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}" }
+      - run: node scripts/check-secrets.mjs
+      - run: node scripts/check-secrets.mjs --history
+      - run: npm audit --omit=dev --audit-level=moderate --prefix frontend
+      - run: npm audit --omit=dev --audit-level=moderate --prefix backend
+  database:
+    name: Database, permissions, payments
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: npm ci --prefix backend
+      - run: npm ci --prefix tests
+      - run: npm run test:db --prefix tests
+  other-browsers:
+    name: Purchase in ${{ matrix.browser }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { browser: firefox, project: firefox }
+          - { browser: webkit, project: safari-engine }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: npm run setup
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+        working-directory: tests
+      - run: npx playwright test --project=${{ matrix.project }}
+        working-directory: tests
+        env: { ALL_BROWSERS: "1" }
+  browser:
+    name: Browser (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: npm run setup
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests
+      # Playwright starts the whole local stack, which includes a production build.
+      - run: npx playwright test --project=${{ matrix.project }}
+        working-directory: tests
+      - name: Size budgets and leaked-secret check on the built site
+        run: npm run budgets --prefix frontend
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-${{ matrix.project }}
+          path: |
+            tests/playwright-report
+            tests/test-results
+          retention-days: 7

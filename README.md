@@ -1,16 +1,45 @@
-# React + Vite
+# ROVADO
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An electronics shop: storefront, staff area, and a small payment server. React, TypeScript, Supabase, Express, Stripe.
 
-Currently, two official plugins are available:
+> **Status:** demonstration store. No real orders or payments. See [what is left before release](docs/15-release-checklist.md).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run it
 
-## React Compiler
+Needs Node 20.19 or newer. No accounts, keys or Docker.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm run setup
+```
 
-## Expanding the ESLint configuration
+```bash
+npm run dev
+```
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Opens <http://localhost:5173> with its own temporary database, sample products and a stand-in for Stripe. Test accounts are in `tests/harness/legacy-seed.sql`.
+
+To use a real Supabase project, copy `frontend/.env.example` to `frontend/.env.local`, then run `npm run dev --prefix frontend`. The project must have the migrations.
+
+## Check it
+
+| Command | What |
+|---|---|
+| `npm run check` | Types, lint, format |
+| `npm test` | Units, components, database, payments |
+| `npm run test:e2e` | The whole shop in Chrome, desktop and phone, with accessibility checks |
+| `npm run build` | Production build. Needs a database with the migrations |
+
+## Where things are
+
+| Folder | Content |
+|---|---|
+| `frontend/` | Storefront and staff area |
+| `backend/` | Payments and assistant. Optional: the shop works without it |
+| `supabase/` | Database: migrations, rollback, and a script to run after release |
+| `tests/` | Tests and the local stack |
+| `docs/` | [Audit](docs/01-existing-system-audit.md) · [Requirements](docs/02-product-requirements.md) · [Architecture](docs/03-system-architecture.md) · [Design](docs/04-design-system.md) · [Database](docs/05-database-design.md) · [Payments](docs/06-payment-architecture.md) · [API](docs/07-api-reference.md) · [Security](docs/08-security-audit.md) · [Tests](docs/09-test-plan.md) · [Performance](docs/10-performance-report.md) · [Accessibility](docs/11-accessibility-report.md) · [SEO](docs/12-seo-audit.md) · [Deployment](docs/13-deployment-guide.md) · [Operations](docs/14-operations-runbook.md) · [Release](docs/15-release-checklist.md) · [Limitations](docs/16-known-limitations.md) · [Changes](docs/17-change-log.md) |
+
+## Two rules
+
+1. The browser never decides a price, a total, a role or whether something was paid. The database does.
+2. Never run tests or experiments against the live database.

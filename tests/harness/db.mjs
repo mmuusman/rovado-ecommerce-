@@ -31,7 +31,8 @@ function removeStale() {
   }
 }
 
-export async function startCluster({ port, dir } = {}) {
+/** `restoreFrom` starts from a copy of another cluster's files, the way a physical backup is restored. */
+export async function startCluster({ port, dir, restoreFrom } = {}) {
   removeStale();
   port ??= await freePort();
   dir ??= fs.mkdtempSync(path.join(os.tmpdir(), "rovado-pg-"));
@@ -41,18 +42,20 @@ export async function startCluster({ port, dir } = {}) {
     postgresFlags: ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=120"],
     onLog: () => {}, onError: () => {},
   });
-  await server.initialise();
+  if (restoreFrom) fs.cpSync(restoreFrom, dir, { recursive: true });
+  else await server.initialise();
   await server.start();
   const url = (db) => `postgres://postgres:postgres@127.0.0.1:${port}/${db}`;
-  await withClient(url("postgres"), (c) => c.query(`
+  if (!restoreFrom) await withClient(url("postgres"), (c) => c.query(`
     create role anon nologin noinherit; create role authenticated nologin noinherit;
     create role service_role nologin noinherit bypassrls; create role supabase_auth_admin nologin noinherit;`));
-  const stop = async () => {
+  const stop = async ({ keepFiles = false } = {}) => {
     await server.stop();
+    if (keepFiles) return;
     // Windows releases file handles slightly after the process exits.
     await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
   };
-  return { port, url, stop };
+  return { port, dir, url, stop };
 }
 
 export async function withClient(url, fn) {

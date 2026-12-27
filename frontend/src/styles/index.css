@@ -12,6 +12,7 @@
 @layer base {
   :root {
     --buy-bar: 0px;
+    --bottom-nav: calc(3.5rem + 1px + env(safe-area-inset-bottom)); /* phone bottom bar with its border */
     color-scheme: light;
     --canvas: 238 241 245;
     --surface: 255 255 255;

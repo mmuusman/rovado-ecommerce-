@@ -131,7 +131,7 @@ function BuyBar({
   }, [show]);
   if (!show) return null;
   return (
-    <div className="no-print fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 flex items-center gap-3 border-t border-line bg-surface px-3 py-2 md:hidden">
+    <div className="no-print fixed inset-x-0 bottom-[var(--bottom-nav)] z-20 flex items-center gap-3 border-t border-line bg-surface px-3 py-2 md:hidden">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm">{title}</p>
         <p className="font-display font-bold">{price}</p>
