@@ -1,0 +1,92 @@
+// Runs a real, disposable Postgres 17 on this machine and applies the project's
+// migrations to it. Nothing here can reach the hosted Supabase project.
+import EmbeddedPostgres from "embedded-postgres";
+import pg from "pg";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const migrationsDir = path.resolve(here, "../../supabase/migrations");
+const read = (p) => fs.readFileSync(p, "utf8");
+export const migrationFiles = () => fs.readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort();
+
+const freePort = () =>
+  new Promise((resolve, reject) => {
+    const s = net.createServer().once("error", reject);
+    s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
+  });
+
+export async function startCluster({ port, dir } = {}) {
+  port ??= await freePort();
+  dir ??= fs.mkdtempSync(path.join(os.tmpdir(), "rovado-pg-"));
+  const server = new EmbeddedPostgres({
+    databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true,
+    initdbFlags: ["--encoding=UTF8", "--locale=C", "--no-sync"],
+    postgresFlags: ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=120"],
+    onLog: () => {}, onError: () => {},
+  });
+  await server.initialise();
+  await server.start();
+  const url = (db) => `postgres://postgres:postgres@127.0.0.1:${port}/${db}`;
+  await withClient(url("postgres"), (c) => c.query(`
+    create role anon nologin noinherit; create role authenticated nologin noinherit;
+    create role service_role nologin noinherit bypassrls; create role supabase_auth_admin nologin noinherit;`));
+  const stop = async () => {
+    await server.stop();
+    // Windows releases file handles slightly after the process exits.
+    await fs.promises.rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }).catch(() => {});
+  };
+  return { port, url, stop };
+}
+
+export async function withClient(url, fn) {
+  const c = new pg.Client({ connectionString: url });
+  await c.connect();
+  try { return await fn(c); } finally { await c.end(); }
+}
+
+/** Builds a database from the shim plus migrations up to and including `until`. */
+export async function buildDatabase(cluster, name, { until, seed = true } = {}) {
+  await withClient(cluster.url("postgres"), (c) => c.query(`create database "${name}"`));
+  await withClient(cluster.url(name), async (c) => {
+    await c.query(read(path.join(here, "supabase-shim.sql")));
+    for (const [i, file] of migrationFiles().entries()) {
+      try { await c.query(read(path.join(migrationsDir, file))); } catch (e) {
+        throw new Error(`${file}: ${e.message} (position ${e.position ?? "?"}) ${e.where ?? ""}`);
+      }
+      if (i === 0 && seed) await c.query(read(path.join(here, "legacy-seed.sql")));
+      if (until && file.startsWith(until)) break;
+    }
+  });
+}
+
+/** Runs `fn` as an API caller: same role switch and JWT claims PostgREST applies. */
+export async function as(pool, claims, fn) {
+  const c = await pool.connect();
+  try {
+    await c.query("begin");
+    await c.query("select set_config('request.jwt.claims', $1, true), set_config('request.headers', $2, true)", [
+      JSON.stringify(claims), JSON.stringify({ "x-forwarded-for": claims.ip ?? "203.0.113.10" }),
+    ]);
+    await c.query(`set local role ${claims.role}`);
+    const out = await fn(c);
+    await c.query("commit");
+    return out;
+  } catch (e) { await c.query("rollback"); throw e; } finally { c.release(); }
+}
+
+export const nowSec = () => Math.floor(Date.now() / 1000);
+export const anon = (ip) => ({ role: "anon", ip });
+export const user = (id, extra = {}) => ({ role: "authenticated", sub: id, aal: "aal1", amr: [{ method: "password", timestamp: nowSec() }], ...extra });
+export const service = () => ({ role: "service_role" });
+
+/** Calls a function the way PostgREST does, with named arguments. */
+export async function rpc(c, fn, args = {}) {
+  const keys = Object.keys(args);
+  const sql = `select public.${fn}(${keys.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`;
+  const vals = keys.map((k) => (args[k] !== null && typeof args[k] === "object" && !Array.isArray(args[k]) ? JSON.stringify(args[k]) : k === "p_items" ? JSON.stringify(args[k]) : args[k]));
+  return (await c.query(sql, vals)).rows[0].r;
+}
