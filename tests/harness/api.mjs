@@ -41,7 +41,7 @@ function where(params, vals) {
 export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
   const pool = new pg.Pool({ connectionString: dbUrl, max: 20 });
   pool.on("error", () => {});
-  const types = { getTypeParser: (oid, f) => ([20, 1700].includes(oid) ? (v) => Number(v) : oid === 1082 || oid === 1114 || oid === 1184 ? (v) => v.replace(" ", "T") : pg.types.getTypeParser(oid, f)) };
+  const types = { getTypeParser: (oid, f) => ([20, 1700].includes(oid) ? (v) => Number(v) : oid === 1082 || oid === 1114 || oid === 1184 ? (v) => v.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00") : pg.types.getTypeParser(oid, f)) };
   const refresh = new Map(); const mail = []; const uploads = new Map(); const faults = { failNext: null };
 
   const session = async (u, method = "password") => {

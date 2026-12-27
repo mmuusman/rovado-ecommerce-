@@ -1,0 +1,155 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: "Red Hat Display";
+  src: url("/fonts/red-hat-display.woff2") format("woff2");
+  font-weight: 300 900;
+  font-display: optional; /* never shifts the page: a slow first visit simply keeps the system font */
+}
+
+@layer base {
+  :root {
+    --buy-bar: 0px;
+    color-scheme: light;
+    --canvas: 238 241 245;
+    --surface: 255 255 255;
+    --sunken: 245 247 250;
+    --ink: 6 31 66;
+    --muted: 75 91 112;
+    --line: 217 223 231;
+    --control: 122 136 154; /* 3:1 against surface, for input borders */
+    --brand: 21 128 61;
+    --brand-strong: 17 94 47;
+    --brand-soft: 229 245 234;
+    --brand-on: 255 255 255;
+    --brand-band: 21 128 61;
+    --navy: 6 31 66;
+    --coral: 255 90 69;
+    --danger: 180 35 24;
+    --danger-soft: 254 236 233;
+    --warn: 138 75 0;
+    --warn-soft: 255 243 220;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --canvas: 8 18 34;
+    --surface: 16 30 51;
+    --sunken: 11 24 43;
+    --ink: 232 238 246;
+    --muted: 168 182 200;
+    --line: 42 60 86;
+    --control: 118 138 166;
+    --brand: 84 214 130;
+    --brand-strong: 134 230 168;
+    --brand-soft: 18 58 42;
+    --brand-on: 5 26 14;
+    --brand-band: 18 74 43;
+    --navy: 4 21 46;
+    --danger: 255 151 139;
+    --danger-soft: 66 26 27;
+    --warn: 255 200 107;
+    --warn-soft: 62 45 14;
+  }
+  html {
+    scroll-padding-top: 5rem;
+    scroll-padding-bottom: 6rem;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold tracking-tight;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid rgb(var(--brand));
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .on-dark :focus-visible,
+  .on-dark:focus-visible {
+    outline-color: white;
+  }
+  dialog {
+    color: inherit;
+  }
+  dialog::backdrop {
+    background: rgb(6 31 66 / 0.55);
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+}
+
+@layer components {
+  .panel {
+    @apply rounded-panel border border-line bg-surface;
+  }
+  .link {
+    @apply font-medium text-brand-strong underline underline-offset-4 hover:decoration-2;
+  }
+  .page {
+    @apply mx-auto w-full max-w-page px-3 sm:px-5;
+  }
+  .prose-page {
+    @apply max-w-prose space-y-4 leading-relaxed;
+  }
+  .prose-page h2 {
+    @apply pt-3 text-xl;
+  }
+  .prose-page ul {
+    @apply list-disc space-y-1.5 pl-5;
+  }
+}
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .scroll-row {
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .scroll-row::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Sheets answer a tap, so they may move. Nothing else on the page animates by itself. */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+dialog[open] {
+  animation: sheet-up 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* The phone purchase bar is on screen, so notifications sit above it. */
+@media (max-width: 767px) {
+  :root[data-buy-bar] {
+    --buy-bar: 3.75rem;
+  }
+}
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+}

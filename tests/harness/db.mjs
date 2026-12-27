@@ -19,7 +19,20 @@ const freePort = () =>
     s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => resolve(port)); });
   });
 
+/** A stack that was killed leaves its temporary database behind. Only folders whose server is gone are removed. */
+function removeStale() {
+  for (const d of fs.readdirSync(os.tmpdir()).filter((n) => /^rovado-pg-\w{6}$/.test(n))) {
+    const full = path.join(os.tmpdir(), d); const pidFile = path.join(full, "postmaster.pid");
+    try {
+      if (Date.now() - fs.statSync(full).mtimeMs < 60_000) continue; // may be starting right now
+      if (fs.existsSync(pidFile)) { try { process.kill(Number(read(pidFile).split("\n")[0]), 0); continue; } catch (e) { if (e.code === "EPERM") continue; } }
+      fs.rmSync(full, { recursive: true, force: true });
+    } catch { /* in use: leave it */ }
+  }
+}
+
 export async function startCluster({ port, dir } = {}) {
+  removeStale();
   port ??= await freePort();
   dir ??= fs.mkdtempSync(path.join(os.tmpdir(), "rovado-pg-"));
   const server = new EmbeddedPostgres({
