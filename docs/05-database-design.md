@@ -68,7 +68,7 @@ Orders, payments, refunds and roles have no direct write access for anyone. Func
 | Order | File | Effect | Old site keeps working |
 |---|---|---|---|
 | 0 | `20260923000000_baseline_live_schema` | Replica of today's live schema, for local use. **Mark as applied on the hosted project, do not run it** | — |
-| 1 | `20261228000100_security_lockdown` | Closes the P0 holes | Yes, tested |
+| 1 | `20261228000100_security_lockdown` | Closes the P0 holes | Yes, tested on its own and with the others |
 | 2 | `20261228000200_commerce_schema` | New tables, rules, roles | Yes, tested |
 | 3 | `20261228000300_commerce_functions` | Checkout, orders, payments | Yes, tested |
 | 4 | `20261228000400_catalog_and_admin_functions` | Catalogue, staff functions | Yes, tested |

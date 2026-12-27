@@ -25,7 +25,7 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 | Performance and SEO | ✅ | 🟡 lab only | — | ⬜ | ⬜ | ⬜ | ⬜ |
 | Backup and rollback | ✅ | 🟡 local only | — | ⬜ | ⬜ | ⬜ | ⬜ |
 | Monitoring | 🟡 health checks, logs | ✅ | — | ⬜ | ⬜ | ⬜ | ⬜ |
-| CI | ✅ | ⬜ runs when the branch is pushed | — | — | — | — | — |
+| CI | ✅ | ⬜ every command passes on a clean copy; GitHub has not run it | — | — | — | — | — |
 
 "Security checked" means our own review and attack tests, not an outside audit.
 

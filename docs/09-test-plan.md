@@ -6,7 +6,7 @@ Tests never touch the hosted project. They start a real Postgres on this machine
 |---|---|---|
 | Types, lint, format | `npm run check` | Pass |
 | Units and components | `npm test --prefix frontend` | 52 passed |
-| Database, payments, server, hosting | `npm run test:db --prefix tests` | 173 passed, in about 20 seconds |
+| Database, payments, server, hosting | `npm run test:db --prefix tests` | 186 passed, in about 20 seconds |
 | Browser: desktop and phone, Chrome | `npm run test:e2e` | 67 passed, 2 skipped (phone-only tests on desktop) |
 | Browser: shopping, payments, accounts, Edge | `PW_CHANNEL=msedge npx playwright test` | 25 passed, 1 skipped (phone-only) |
 | Size budgets and leaked-secret check | `npm run budgets --prefix frontend` | Pass |

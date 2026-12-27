@@ -47,7 +47,7 @@ const attacks = {
   },
 };
 
-for (const [label, template, expected] of [["live schema (before)", "tpl_before", true], ["after migrations", "tpl_after", false]]) {
+for (const [label, template, expected] of [["live schema (before)", "tpl_before", true], ["security migration alone", "tpl_lockdown", false], ["after migrations", "tpl_after", false]]) {
   describe(label, () => {
     let db;
     beforeAll(async () => { db = await freshDb(template); });

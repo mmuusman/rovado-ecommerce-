@@ -38,13 +38,15 @@ Restore it into an empty project before continuing. A backup that has never been
 
 ### 2. Close the security holes first
 
-This can be done today, before the new site.
+This can be done today, before the new site. **Do it before pushing this branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
 
 ```bash
 supabase migration repair --status applied 20260923000000
 ```
 
-Then apply only `20261228000100_security_lockdown.sql`. Check on the live site: sign in, open an order, add an address, place an order. The old site already asks people to sign in before checkout, so they notice nothing. Card orders are recorded as "simulated" instead of "paid".
+Then apply only `20261228000100_security_lockdown.sql`. Check on the live site: sign in, open an order, add an address, place an order. The old site already asks people to sign in before checkout, so they notice nothing. Card orders are recorded as "simulated" instead of "paid". In the old admin area "Delete user" is refused: it only removed the profile and left the login working. Profile pictures must be JPEG, PNG or WebP.
+
+Checked read-only against the live data on 28 December 2026: no negative stock, all 4 profile pictures are in their owners' folders, nothing is applied yet.
 
 ### 3. Staging
 
