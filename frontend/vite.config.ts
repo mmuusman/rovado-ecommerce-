@@ -2,6 +2,10 @@
 import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { defineConfig } from "vite";
+import { previewValues } from "./preview-env";
+
+// Vite prefers these over the env files, for the browser build and the prerendered pages alike.
+Object.assign(process.env, previewValues(process.env));
 
 export default defineConfig({
   plugins: [react()],
