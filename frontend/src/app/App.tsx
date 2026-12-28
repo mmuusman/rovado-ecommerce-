@@ -1,6 +1,7 @@
-import { lazy, type ComponentType } from "react";
+import type { ComponentType } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { Layout } from "@/components/layout/Layout";
+import { part } from "@/lib/part";
 import Catalog from "@/pages/Catalog";
 import Home from "@/pages/Home";
 import NotFound from "@/pages/NotFound";
@@ -10,19 +11,19 @@ import { ErrorBoundary } from "./ErrorBoundary";
 
 /** Loads one named page from a shared file. Browsing pages ship with the first download; the rest arrive when needed. */
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(async () => ({ default: (await load())[name] }));
+  part(async () => ({ default: (await load())[name] }));
 const lists = () => import("@/pages/Lists");
 const info = () => import("@/pages/Info");
 const auth = () => import("@/pages/auth/Auth");
 const account = () => import("@/pages/account/Account");
 const security = () => import("@/pages/account/Security");
-const Cart = lazy(() => import("@/pages/Cart"));
-const Checkout = lazy(() => import("@/pages/Checkout"));
-const Order = lazy(() => import("@/pages/Order"));
-const Track = lazy(() => import("@/pages/Track"));
-const AccountLayout = lazy(account);
-const Addresses = lazy(() => import("@/pages/account/Addresses"));
-const Admin = lazy(() => import("@/pages/admin/Admin"));
+const Cart = part(() => import("@/pages/Cart"));
+const Checkout = part(() => import("@/pages/Checkout"));
+const Order = part(() => import("@/pages/Order"));
+const Track = part(() => import("@/pages/Track"));
+const AccountLayout = part(account);
+const Addresses = part(() => import("@/pages/account/Addresses"));
+const Admin = part(() => import("@/pages/admin/Admin"));
 const [Wishlist, Compare, Deals, Categories] = [
   page(lists, "Wishlist"),
   page(lists, "Compare"),

@@ -1,9 +1,10 @@
 import { WifiOff } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Outlet, useLocation, useNavigationType } from "react-router-dom";
 import { Button } from "@/components/ui/Button";
 import { Loading } from "@/components/ui/Feedback";
 import { consent, setConsent } from "@/lib/analytics";
+import { part } from "@/lib/part";
 import { API_URL } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import { read, write } from "@/lib/storage";
@@ -14,7 +15,7 @@ import { BottomNav } from "./BottomNav";
 import { Footer } from "./Footer";
 import { DemoBanner, Header } from "./Header";
 
-const Assistant = lazy(() => import("@/components/Assistant"));
+const Assistant = part(() => import("@/components/Assistant"));
 
 /** New pages start at the top with focus on the content; Back and Forward return to where the shopper was. */
 export function RouteEffects() {

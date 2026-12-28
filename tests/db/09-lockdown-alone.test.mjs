@@ -24,6 +24,13 @@ it("keeps everything the old site does for shoppers", async () => {
   expect((await q(user(CASEY), "select * from public.orders where id=$1", [r.order_id])).rows).toHaveLength(1);
   expect((await q(user(CASEY), "select * from public.order_items where order_id=$1", [r.order_id])).rows).toHaveLength(1);
 });
+it("lets shoppers write and delete their own review, and forgets the kept address with it", async () => {
+  expect((await q(user(ROBIN), "insert into public.reviews (product_id,user_id,user_name,user_email,rating,comment) values (4,$1,'Robin','robin@rovado.test',5,'Works well') returning user_email", [ROBIN])).rows[0].user_email).toBe(null);
+  const one = await freshDb("tpl_lockdown", { max: 2 });
+  expect((await as(one.pool, user(CASEY), (c) => c.query("delete from public.reviews where user_id=$1", [CASEY]))).rowCount).toBe(1);
+  expect(await one.q("select 1 from private.review_emails")).toHaveLength(0);
+  await one.close();
+});
 it("keeps the old admin area working, except deleting a profile", async () => {
   expect((await q(user(ADMIN), "select * from public.orders")).rows.length).toBeGreaterThan(1);
   expect((await q(user(ADMIN), "select * from public.profiles")).rows.length).toBeGreaterThan(1);

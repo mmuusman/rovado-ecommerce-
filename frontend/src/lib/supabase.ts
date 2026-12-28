@@ -1,7 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL, toApiError } from "./api";
 
-let client: Promise<SupabaseClient> | null = null;
+/** Shares one result, but forgets a failure, so a weak signal does not block signing in until the page is reloaded. */
+export const onceUnlessFailed = <T>(make: () => Promise<T>) => {
+  let made: Promise<T> | null = null;
+  return () =>
+    (made ??= make().catch((e: unknown) => {
+      made = null;
+      throw e;
+    }));
+};
 /** Must match the SDK's own naming, so shoppers who are already signed in stay signed in after this release. */
 export const SESSION_KEY = `sb-${(() => {
   try {
@@ -17,10 +25,10 @@ export const hasStoredSession = () => {
     return false;
   }
 };
-export const getSupabase = () =>
-  (client ??= import("@supabase/supabase-js").then(({ createClient }) =>
-    createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: SESSION_KEY, detectSessionInUrl: true } }),
-  ));
+export const getSupabase = onceUnlessFailed<SupabaseClient>(async () => {
+  const { createClient } = await import("@supabase/supabase-js");
+  return createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: SESSION_KEY, detectSessionInUrl: true } });
+});
 
 /** Unwraps an SDK result, turning failures into errors that are safe to show. */
 export async function unwrap<T>(result: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {

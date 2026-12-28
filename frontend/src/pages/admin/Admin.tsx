@@ -14,7 +14,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { lazy, Suspense, useState, type ComponentType } from "react";
+import { Suspense, useState, type ComponentType } from "react";
 import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { ReauthProvider } from "@/components/Reauth";
 import { DemoBanner, Logo } from "@/components/layout/Header";
@@ -23,13 +23,14 @@ import { IconButton } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { Loading } from "@/components/ui/Feedback";
 import { t } from "@/lib/i18n";
+import { part } from "@/lib/part";
 import type { Permission } from "@/lib/types";
 import { Forbidden } from "@/pages/NotFound";
 import { useAuth } from "@/state/auth";
 import { Toaster } from "@/state/toast";
 
 const from = (load: () => Promise<Record<string, ComponentType>>, name: string) =>
-  lazy(async () => ({ default: (await load())[name]! }));
+  part(async () => ({ default: (await load())[name]! }));
 const orders = () => import("./Orders") as Promise<Record<string, ComponentType>>;
 const products = () => import("./Products") as Promise<Record<string, ComponentType>>;
 const queues = () => import("./Queues") as Promise<Record<string, ComponentType>>;
@@ -42,7 +43,7 @@ const PAGES: [
   page: ComponentType,
   detail?: ComponentType,
 ][] = [
-  ["", "Overview", Gauge, "metrics.read", lazy(() => import("./Dashboard"))],
+  ["", "Overview", Gauge, "metrics.read", part(() => import("./Dashboard"))],
   ["orders", "Orders", ClipboardList, "orders.read", from(orders, "AdminOrders"), from(orders, "AdminOrderDetail")],
   ["products", "Products", Boxes, "catalog.write", from(products, "AdminProducts"), from(products, "ProductEditor")],
   ["returns", "Returns", RotateCcw, "orders.read", from(queues, "Returns")],

@@ -4,13 +4,15 @@ import { ANON_KEY } from "../harness/api.mjs";
 
 export { expect };
 export const LIVE = "http://127.0.0.1:4174";
+// Safari's engine notes that it skips `interactive-widget`, a setting for Chrome's on-screen keyboard.
+const HARMLESS = /Failed to load resource|interactive-widget/;
 /** Every test acts as a different visitor and fails if the page logs an error. */
 export const test = base.extend({
   extraHTTPHeaders: async ({}, use) => use({ "x-forwarded-for": `10.${[0, 0, 0].map(() => Math.floor(Math.random() * 255)).join(".")}` }), // rate limits are per visitor
   problems: [async ({ page }, use) => {
     const list = [];
     page.on("pageerror", (e) => list.push(`page: ${e.message}`));
-    page.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) list.push(`console: ${m.text()}`); });
+    page.on("console", (m) => { if (m.type() === "error" && !HARMLESS.test(m.text())) list.push(`console: ${m.text()}`); });
     await use(list);
     expect(list, "errors logged by the page").toEqual([]);
   }, { auto: true }],

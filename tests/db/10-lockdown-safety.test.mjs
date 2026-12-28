@@ -14,28 +14,31 @@ const live = JSON.parse(fs.readFileSync(new URL("../harness/live-catalog.json", 
 const state = (db) => withClient(db.url, async (c) => ({ data: await fingerprint(c), structure: await catalog(c) }));
 
 describe("the security migration", () => {
-  it("changes no shop data except the public copy of reviewers' emails", async () => {
+  it("changes no shop data, and moves reviewers' emails out of public view without losing them", async () => {
     const db = await freshDb("tpl_before", { max: 2 });
     const before = await state(db); await db.q(migration); const after = await state(db);
     for (const t of Object.keys(before.data).filter((x) => x !== "public.reviews")) expect(after.data[t], t).toEqual(before.data[t]);
-    const [r] = await db.q("select r.user_email, u.email from public.reviews r join auth.users u on u.id=r.user_id");
-    expect(r).toEqual({ user_email: null, email: "casey@rovado.test" });
+    const [r] = await db.q("select r.user_email, k.user_email kept from public.reviews r join private.review_emails k on k.review_id=r.id");
+    expect(r).toEqual({ user_email: null, kept: "casey@rovado.test" });
     await db.close();
   });
   it("cancels itself completely if any data would be lost", async () => {
     const db = await freshDb("tpl_before", { max: 2 });
     const before = await state(db);
-    for (const damage of ["delete from public.order_items where id=1;", "update public.products set price=1 where id=1;", "delete from public.wishlist; insert into public.contacts (first_name,last_name,email,message) values ('a','b','c','d');"]) {
-      await expect(db.q(migration.replace("-- Proof that nothing was lost.", `${damage}\n--`)), damage).rejects.toThrow(/data changed/);
+    for (const damage of ["delete from public.order_items where id=1;", "update public.products set price=1 where id=1;", "delete from public.wishlist; insert into public.contacts (first_name,last_name,email,message) values ('a','b','c','d');", "delete from private.review_emails;", "update private.review_emails set user_email='wrong';"]) {
+      await expect(db.q(migration.replace("-- Proof that nothing was lost.", `${damage}\n--`)), damage).rejects.toThrow(/data changed|not kept/);
       expect(await state(db)).toEqual(before);
     }
     await db.close();
   });
-  it("refuses to clear an email address that is not kept on the account", async () => {
+  it("keeps an address that differs from the account's, letter for letter, and gives it back", async () => {
     const db = await freshDb("tpl_before", { max: 2 });
-    await db.q("update public.reviews set user_email='someone-else@rovado.test'");
+    await db.q("update public.reviews set user_email=' Someone-Else@rovado.test'");
+    await db.q("insert into public.reviews (product_id,user_id,user_name,rating,comment) values (3,$1,'Casey',4,'No address on this one')", [CASEY]);
     const before = await state(db);
-    await expect(db.q(migration)).rejects.toThrow(/would lose data/);
+    await db.q(migration);
+    expect(await db.q("select user_email from public.reviews where user_email is not null")).toEqual([]);
+    await db.q(undo);
     expect(await state(db)).toEqual(before);
     await db.close();
   });

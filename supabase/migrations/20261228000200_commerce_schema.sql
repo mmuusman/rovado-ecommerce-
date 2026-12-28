@@ -7,6 +7,12 @@ create extension if not exists pg_trgm with schema extensions;
 create schema if not exists private;                      -- never exposed through the API
 revoke all on schema private from public, anon, authenticated;
 
+-- What this migration changes in existing rows is kept first, exactly as it was. Only the database owner can read it.
+create table private.backup_20261228_categories as select id, name from public.categories;
+create table private.backup_20261228_products as select id, title, slug, category, stock, is_active, updated_at from public.products;
+create table private.backup_20261228_orders as select id, status, payment_status, delivery_status from public.orders;
+revoke all on all tables in schema private from public, anon, authenticated, service_role;
+
 -- ---------------------------------------------------------------- staff roles
 do $$ declare c record; begin
   for c in select conname, conrelid::regclass::text t from pg_constraint
@@ -140,7 +146,6 @@ create trigger log_stock_change after insert or update of stock_quantity on publ
 insert into public.inventory_movements (product_id, delta, quantity_after, reason) select id, coalesce(stock_quantity, 0), coalesce(stock_quantity, 0), 'opening_balance' from public.products;
 
 -- --------------------------------------------------------------------- orders
-create table private.backup_20261228_orders as select id, status, payment_status, delivery_status from public.orders;
 alter table public.orders add constraint orders_status_check check (status in ('pending','payment_pending','paid','processing','shipped','out_for_delivery','delivered',
   'cancelled','refund_pending','partially_refunded','refunded','failed'));
 alter table public.orders

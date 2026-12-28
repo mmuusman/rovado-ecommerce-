@@ -309,5 +309,12 @@ create policy "avatars update for authenticated" on storage.objects for update t
 create policy avatars_update_auth on storage.objects for update to authenticated using (bucket_id = 'avatars') with check (bucket_id = 'avatars');
 update storage.buckets set allowed_mime_types = null where id = 'avatars';
 
--- The address was never lost: it is on the reviewer's account.
-update public.reviews r set user_email = u.email from auth.users u where u.id = r.user_id and r.user_email is null;
+-- The addresses go back exactly as they were. The table that kept them is removed only once every one is back.
+update public.reviews r set user_email = k.user_email from private.review_emails k where k.review_id = r.id;
+do $$ begin
+  if exists (select 1 from private.review_emails k join public.reviews r on r.id = k.review_id where r.user_email is distinct from k.user_email) then
+    raise exception 'Stopped: a reviewer''s email could not be put back. Nothing was changed.';
+  end if;
+  drop table private.review_emails;
+  if not exists (select 1 from pg_class where relnamespace = 'private'::regnamespace) and not exists (select 1 from pg_proc where pronamespace = 'private'::regnamespace) then drop schema private; end if;
+end $$;

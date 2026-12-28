@@ -11,6 +11,7 @@
 --
 -- All or nothing. It must run as one transaction, as Supabase migrations and psql -1 do. It fingerprints every
 -- business table first and cancels itself at the end if a single value differs from what is intended.
+-- Nothing stored is discarded: the one value it takes out of public view is moved, not cleared (section 7).
 -- =============================================================================
 
 set local lock_timeout = '5s';  -- give up rather than hold up shoppers if the tables are busy
@@ -21,18 +22,14 @@ create function pg_temp.business_data() returns table (name text, row_count bigi
 declare t text;
 begin
   foreach t in array array['products','orders','order_items','profiles','reviews','categories','wishlist','addresses','contacts'] loop
-    -- user_email is the one value this migration clears on purpose (section 7).
+    -- user_email is the one value this migration moves (section 7). It is compared separately at the end.
     return query execute format('select %L, count(*), md5(coalesce(string_agg(md5((to_jsonb(x) - ''user_email'')::text), '''' order by md5((to_jsonb(x) - ''user_email'')::text)), '''')) from public.%I x', t, t);
   end loop;
   return query select 'auth.users', count(*), md5(coalesce(string_agg(u.id::text || coalesce(u.email, ''), '' order by u.id), '')) from auth.users u;
   return query select 'storage.objects', count(*), md5(coalesce(string_agg(o.id::text || o.name, '' order by o.id), '')) from storage.objects o;
 end $$;
 create temp table lockdown_before on commit drop as select * from pg_temp.business_data();
-do $$ begin
-  if exists (select 1 from public.reviews r left join auth.users u on u.id = r.user_id where r.user_email is not null and lower(r.user_email) is distinct from lower(u.email)) then
-    raise exception 'Stopped: a review holds an email address that is not on the reviewer''s account, so clearing it would lose data. Nothing was changed.';
-  end if;
-end $$;
+create temp table lockdown_emails on commit drop as select id, user_email from public.reviews where user_email is not null;
 
 -- True only for a request arriving through the public API as a shopper.
 create or replace function public.is_end_user_request() returns boolean
@@ -174,7 +171,12 @@ create policy avatars_own_folder on storage.objects for all to authenticated
   with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
 update storage.buckets set file_size_limit = 5242880, allowed_mime_types = array['image/jpeg','image/png','image/webp'] where id = 'avatars';
 
--- 7. Reviewer emails were public. The address is still in auth.users via user_id.
+-- 7. Reviewer emails were public. They move, letter for letter, to a table that only the database owner can read.
+create schema if not exists private;  -- never exposed through the API
+revoke all on schema private from public, anon, authenticated;
+create table private.review_emails (review_id bigint primary key references public.reviews(id) on delete cascade, user_email text not null, moved_at timestamptz not null default now());
+revoke all on private.review_emails from public, anon, authenticated, service_role;
+insert into private.review_emails (review_id, user_email) select id, user_email from public.reviews where user_email is not null;
 create or replace function public.strip_review_email() returns trigger language plpgsql set search_path = '' as $$
 begin new.user_email := null; return new; end $$;
 drop trigger if exists strip_review_email on public.reviews;
@@ -198,5 +200,8 @@ do $$ declare v_changed text; begin
   select string_agg(coalesce(b.name, a.name), ', ') into v_changed from lockdown_before b full join pg_temp.business_data() a using (name)
   where (b.row_count, b.fingerprint) is distinct from (a.row_count, a.fingerprint);
   if v_changed is not null then raise exception 'Stopped: data changed in %. Nothing was applied.', v_changed; end if;
+  if exists (select id, user_email from lockdown_emails except select review_id, user_email from private.review_emails) then
+    raise exception 'Stopped: a reviewer''s email was not kept. Nothing was applied.';
+  end if;
 end $$;
 drop function pg_temp.business_data();

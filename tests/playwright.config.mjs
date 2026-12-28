@@ -1,6 +1,9 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const channel = process.env.PW_CHANNEL ?? (process.env.CI ? undefined : "chrome");
+// Optional: an engine that is already on this computer, when its version differs from the one Playwright would download.
+const engine = (path) => ({ channel: undefined, ...(path && { launchOptions: { executablePath: path } }) });
+const scope = process.env.ALL_BROWSERS === "full" ? {} : { grep: /@phone/ };
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -17,8 +20,8 @@ export default defineConfig({
     // The complete purchase again on a phone, with touch and a phone-sized screen.
     { name: "phone", use: { ...devices["Pixel 7"], channel }, grep: /@phone/ },
     ...(process.env.ALL_BROWSERS ? [
-      { name: "firefox", use: { ...devices["Desktop Firefox"], channel: undefined }, grep: /@phone/ },
-      { name: "safari-engine", use: { ...devices["iPhone 14"], channel: undefined }, grep: /@phone/ },
+      { name: "firefox", use: { ...devices["Desktop Firefox"], ...engine(process.env.PW_FIREFOX_PATH) }, ...scope },
+      { name: "safari-engine", use: { ...devices["iPhone 14"], ...engine(process.env.PW_WEBKIT_PATH) }, ...scope },
     ] : []),
   ],
 });

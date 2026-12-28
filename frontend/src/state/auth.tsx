@@ -79,16 +79,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const ensureLoaded = useCallback(() => {
-    started.current ??= getSupabase().then(async (supabase) => {
-      setTokenProvider(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
-      const { data } = await supabase.auth.getSession();
-      await apply(data.session);
-      // The SDK holds a lock while this callback runs, so the work is deferred.
-      supabase.auth.onAuthStateChange((event, session) => {
-        if (event !== "INITIAL_SESSION" && event !== "TOKEN_REFRESHED") setTimeout(() => void apply(session), 0);
+    started.current ??= getSupabase()
+      .then(async (supabase) => {
+        setTokenProvider(async () => (await supabase.auth.getSession()).data.session?.access_token ?? null);
+        const { data } = await supabase.auth.getSession();
+        await apply(data.session);
+        // The SDK holds a lock while this callback runs, so the work is deferred.
+        supabase.auth.onAuthStateChange((event, session) => {
+          if (event !== "INITIAL_SESSION" && event !== "TOKEN_REFRESHED") setTimeout(() => void apply(session), 0);
+        });
+        return supabase;
+      })
+      .catch((e: unknown) => {
+        started.current = null; // a weak signal must not block signing in until the page is reloaded
+        throw e;
       });
-      return supabase;
-    });
     return started.current;
   }, [apply]);
 

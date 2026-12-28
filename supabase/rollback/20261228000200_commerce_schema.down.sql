@@ -3,6 +3,11 @@ drop trigger if exists audit_row_change on public.products;
 drop trigger if exists prepare_review on public.reviews;
 alter table public.reviews alter column status set default 'approved';
 update public.orders o set payment_status = b.payment_status from private.backup_20261228_orders b where b.id = o.id and o.payment_status = 'simulated';
+-- Names the old site showed. A product edited since keeps the newer values.
+update public.categories c set name = b.name from private.backup_20261228_categories b where b.id = c.id;
+drop trigger if exists normalise_product on public.products;
+update public.products p set title = b.title, slug = b.slug, category = b.category, stock = case when p.stock_quantity > 0 then b.stock else p.stock end
+  from private.backup_20261228_products b where b.id = p.id and p.title = btrim(b.title);
 -- Statuses the old site does not know are mapped to the closest one it does.
 update public.orders set status = case status when 'payment_pending' then 'pending' when 'failed' then 'cancelled' when 'refunded' then 'cancelled' else 'processing' end
   where status in ('payment_pending','failed','refunded','refund_pending','partially_refunded');
