@@ -286,7 +286,7 @@ $function$;
 
 drop function if exists public.is_end_user_request();
 alter function public.auto_confirm_user() reset search_path;
-grant execute on all functions in schema public to public, anon, authenticated, service_role;
+grant execute on all functions in schema public to public;  -- as it was; naming roles here would outlive a later re-apply
 
 grant select, references, trigger, truncate, maintain on all tables in schema public to anon;
 grant insert on public.orders, public.order_items to anon;

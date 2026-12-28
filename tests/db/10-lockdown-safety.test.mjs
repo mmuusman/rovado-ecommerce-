@@ -53,10 +53,12 @@ describe("the security migration", () => {
   it("can be undone to exactly what is live today, keeping new orders, and applied again", async () => {
     const db = await freshDb("tpl_before", { max: 2 });
     const before = await state(db);
-    await db.q(migration); await db.q(undo);
+    await db.q(migration); const applied = await state(db);
+    await db.q(undo);
     expect(await state(db)).toEqual(before);
     expect(before.structure).toEqual(live);
     await db.q(migration);
+    expect(await state(db)).toEqual(applied);
     await db.q("insert into public.orders (user_id,total) values ($1,5)", [CASEY]);
     await db.q(undo);
     expect((await db.q("select 1 from public.orders where total=5")).length).toBe(1);

@@ -17,6 +17,7 @@
 - Admin: overview, orders, products, returns, support, reviews, customers and staff, offers, delivery and tax, settings, activity log
 - Information pages, 404 and recovery pages
 - 315 automated tests, CI, documentation
+- Staging project, and a sign-in and storage check for it
 - Backup tool that proves its own copy restores; full undo for the security migration
 
 ### Changed

@@ -10,7 +10,8 @@
     "e2e": "playwright test",
     "backup": "node tools/backup.mjs backup",
     "backup:check": "node tools/backup.mjs check",
-    "backup:restore": "node tools/backup.mjs restore"
+    "backup:restore": "node tools/backup.mjs restore",
+    "staging:signin": "node tools/staging-signin.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",

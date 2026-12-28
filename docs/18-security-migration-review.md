@@ -4,13 +4,14 @@ Subject: [`20261228000100_security_lockdown.sql`](../supabase/migrations/2026122
 
 ## Decision
 
-**NO-GO today.** There is no backup of the live database. The migration itself passed every check below.
+**NO-GO today, for one reason: there is no backup of the live database.** The migration passed every local check and a full rehearsal on a second hosted project.
 
 It becomes **GO** when:
 
 1. `npm --prefix tests run backup` has finished with `BACKUP VERIFIED` against the live database (needs the database password, which only the owner has).
-2. The migration has been rehearsed on a second, real Supabase project. This is strongly advised: two things cannot be proven locally (see [Not proven yet](#not-proven-yet)).
-3. The owner approves this exact file.
+2. The owner approves this exact file.
+
+Advised before that, about five minutes: the [sign-in check on staging](#not-proven-yet).
 
 Waiting has a cost: until it is applied, anyone can read and change any order, and any customer can become an administrator.
 
@@ -71,29 +72,39 @@ The local copy has the same structure as live: tables, functions, policies, perm
 | GIF, HEIC and other picture types are refused | Customers |
 | A cart holding a product that no longer exists is refused instead of sold at the browser's price | Customers |
 
-## Staging rehearsal: in progress
+## Staging rehearsal
 
-A second hosted project, `rovado-staging`, was created on 28 December 2026 with invented data only (29 accounts without passwords, 40 orders, 49 items, 18 products).
+Done on 28 December 2026 on `rovado-staging`, a second hosted project with invented data only (29 accounts without passwords, 40 orders, 49 items, 18 products). The owner confirmed each step in Supabase's own prompt.
 
-| Check on the hosted project | Result |
+| Step | Result |
 |---|---|
 | Structure, permissions and policies compared with live | Identical (`cf5f3ba79270daedcd7374c21e144346`) |
-| 10 attacks before the migration, run in the database as visitor or customer | All succeed, as on live |
-| Visitor through the real web API, before the migration | Can open someone's order, read a reviewer's email and list picture folders |
-| Supabase's migration tool with a small migration that fails at the end | Nothing left behind; `set local` and temporary tables work as this file needs |
-| **This migration, its planned-failure run and its undo** | **Not run yet.** Supabase asks the owner to confirm statements that drop things; both requests expired unanswered |
+| 10 attacks before the migration | All succeed, as on live |
+| **Migration with a planted fault that alters a review** | Cancelled itself at the last step: "data changed in reviews. Nothing was applied". Structure and every row unchanged, nothing recorded |
+| **Migration without the fault** | Applied. Structure is the predicted `f36e5ba32a79e1828ad1c474a191f8a1`; the stored text has the same checksum as the repository file |
+| Data | Only the review's public email and the picture-type setting changed |
+| 10 attacks after it | All stopped, in the database and, for a visitor, through the real web API |
+| Customers | 28 of 28 see exactly their own orders; 1,090 of 1,090 attempts on other orders refused |
+| Shopping and staff work | Card and cash orders, stock refusal, name, review, address, wishlist, own picture, contact form, status and price changes all work |
+| 6 shoppers at the same moment for the last unit | 1 bought it, 5 waited and were refused, stock 0 |
+| **Full undo**, after 2 newer orders | Structure back to live's checksum, review and picture setting as before, both orders kept |
+| **Migration applied again** | All attacks stopped. Four server-only permissions were left over from the undo script: fixed, see below |
+
+The customer and staff rows were run inside the hosted database with each person's identity, not through a signed-in browser.
 
 ## Not proven yet
 
-1. **Real Supabase Storage and sign-in.** They are simplified locally. Live's settings allow `postgres` to manage policies on `storage.objects`, and seven such policies exist, but this migration has not been run there.
-2. **This file on a hosted project.** The tool was shown to be all-or-nothing with a small migration, not yet with this one.
-3. **A backup of the real data.** The tool is tested on copies, not yet on the live project.
+1. **A real sign-in and picture upload on a hosted project.** The rules behind them are tested; Supabase's sign-in service and file storage with a signed-in customer are not. To check:
+   1. In the Supabase dashboard open **rovado-staging** → Authentication → Users → Add user → Create new user. Use an invented address and a new password, and tick **Auto Confirm User**.
+   2. Run `npm --prefix tests run staging:signin` and enter them. It should end with `SIGN-IN AND STORAGE VERIFIED`.
+2. **A backup of the real data.** The tool is tested on copies, not yet on the live project.
+3. **The corrected line of the undo script on a hosted project.** It is tested locally; staging ran the version before the correction.
 
 ## Applying it, once approved
 
 1. Run the backup. Keep the folder private.
 2. Compare live's structure with the record (`tests/harness/catalog.sql`). Stop if it differs.
-3. Apply this one file.
+3. Apply this one file. Supabase asks the owner to confirm, and the request expires after 10 minutes. Check that it names the live project.
 4. The structure checksum must become `f36e5ba32a79e1828ad1c474a191f8a1`, and row counts must match.
 5. Try the attacks as a visitor, and sign in, open an order and place a cash order on the live site.
 6. If the shop is unusable, run the emergency script, then investigate.
@@ -132,4 +143,5 @@ The complete SQL is the migration file. Its effect on the structure:
 | Refunds would have failed on live: the server may not read `orders` there | Migration 2, not applied | Fixed and tested |
 | Saving store settings would have been refused: live rejects `UPDATE` without `WHERE` | Migration 4, not applied | Fixed; a test checks every function |
 | The rollback removed the 5 MB picture limit that live already had | Rollback script | Fixed |
+| The full undo named the server role in its permissions, so four of them survived a later re-apply. Shoppers cannot use that role | Emergency undo script, found on staging | Fixed; the test now compares both applies |
 | The guide relied on `supabase db dump`, which needs Docker | Deployment guide | Replaced by a tested tool |

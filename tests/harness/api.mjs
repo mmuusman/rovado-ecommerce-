@@ -141,6 +141,9 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
       if (url.pathname.startsWith("/storage/v1/object/public/")) { const f = uploads.get(url.pathname.split("/public/")[1]); if (!f) return send(404, {}); res.writeHead(200, { ...cors, "Content-Type": f.type }); return res.end(f.raw); }
       const claims = verify(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? req.headers.apikey);
       if (!claims) return send(401, { message: "JWT invalid or expired", code: "PGRST301" });
+      if (req.method === "DELETE" && url.pathname.startsWith("/storage/v1/object/")) { const bucket = url.pathname.split("/object/")[1]; const c = await pool.connect();
+        try { await c.query("begin"); await c.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify(claims)]); await c.query(`set local role ${ident(claims.role)}`); const { rows } = await c.query("delete from storage.objects where bucket_id=$1 and name = any($2) returning name", [bucket, JSON.parse(raw).prefixes]); await c.query("commit"); for (const o of rows) uploads.delete(`${bucket}/${o.name}`); return send(200, rows); }
+        catch (e) { await c.query("rollback"); throw e; } finally { c.release(); } }
       if (url.pathname.startsWith("/storage/v1/object/")) { const key = decodeURIComponent(url.pathname.split("/object/")[1]); 
         // The database decides who may write where, exactly as Supabase Storage asks it to.
         const type = /Content-Type: (image\/[\w.+-]+)/i.exec(raw.subarray(0, 4096).toString("latin1"))?.[1] ?? req.headers["content-type"]; const [bucket, ...rest] = key.split("/");

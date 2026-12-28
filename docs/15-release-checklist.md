@@ -8,7 +8,7 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 
 | Area | Implemented | Tested | Security checked | Staging | Approved | Deployed | Verified live |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Security lockdown (migration 1) | ✅ | ✅ attacks refused, old site works | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| Security lockdown (migration 1) | ✅ | ✅ attacks refused, old site works | ✅ | 🟡 applied, undone, re-applied; sign-in check left | ⬜ | ⬜ | ⬜ |
 | Catalogue, search, product pages | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Cart, wishlist, compare | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Checkout and orders, demonstration | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -33,6 +33,7 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 
 ### Now
 - [ ] Back up the live database (`npm --prefix tests run backup`). There is no backup today.
+- [ ] Run the sign-in check on staging (`npm --prefix tests run staging:signin`, steps in [the review](18-security-migration-review.md)).
 - [ ] Approve migration 1 on the live database, after reading [the review](18-security-migration-review.md). The holes are open today.
 - [ ] Turn on leaked-password protection in Supabase.
 - [ ] Delete the demonstration login that was published in the old site (`demo.customer@…`), if it still exists.
