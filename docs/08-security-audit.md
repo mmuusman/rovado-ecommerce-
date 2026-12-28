@@ -19,7 +19,9 @@ Scope: storefront, server, database rules, configuration. Guided by the OWASP To
 | Be framed or redirected | `frame-ancestors 'none'`; return addresses must be paths on this site | `account.spec` |
 | Cross-site requests | Tokens in headers, no cookies; server accepts listed origins only | `02-payments` |
 | Trick the assistant | It sees only public catalogue data, has no tools, and its text is shown as text | `03-assistant` |
-| Upload bad files | Profile pictures: own folder, images only, 5 MB. Product images are addresses, not uploads | Migration 1 |
+| Upload bad files | Profile pictures: own folder, images only, 5 MB. Product photos: catalogue staff only, JPEG or WebP, 2 MB, redrawn in the browser, which also removes location data | Migrations 1 and 6, `04` |
+| Use a stolen password | Whoever turned on two-step verification needs the code for orders, addresses, profile and staff work, however they reach the database | `04`, `two-step.spec` |
+| Send customers false or repeated email | Queued by the database when an order really changes, each message once, contents escaped; outside production all mail goes to one test address | `06-emails` |
 | Learn from errors | Codes and plain sentences; no internal messages | `02-payments` |
 
 ## Roles
@@ -40,7 +42,7 @@ Scope: storefront, server, database rules, configuration. Guided by the OWASP To
 
 Checked in the database on every request. The menu only hides what would be refused.
 
-**Two-step verification:** staff can turn it on for their account, and an administrator can require it for all staff access. The rule is tested in the database. The set-up screen was **not** tested against Supabase itself.
+**Two-step verification:** staff can turn it on for their account, and an administrator can require it for all staff access. The database enforces both, not just the sign-in page. A private order link still opens that one order, because the link is its own proof. The screens are tested with a stand-in that follows Supabase's documented rules, **not** against Supabase itself. There are no recovery codes in our screens yet.
 
 ## Secrets
 
@@ -58,6 +60,7 @@ Checked in the database on every request. The menu only hides what would be refu
 |---|---|---|
 | Live database not migrated | Critical | Owner approves migration 1 |
 | Email addresses are not verified at sign-up | High before live orders | Connect an email provider, then remove the auto-confirm trigger |
+| No backup of the live database | High, **accepted by the owner** on 28 December 2026 | A paid Supabase plan would add daily copies |
 | Leaked-password protection off | Medium | Turn on in Supabase, Authentication settings |
 | No bot check on sign-up, contact and checkout | Medium | Limits exist; add a CAPTCHA in Supabase if abuse appears |
 | Server limits are per process | Low with one instance | Use a shared limit at the edge when scaling |

@@ -402,7 +402,7 @@ export default function Checkout() {
                       checked={(quote?.shipping_method?.id ?? null) === o.id}
                       onChange={() => update({ method: o.id })}
                     />
-                    <span className="flex-1">
+                    <span className="min-w-0 flex-1">
                       <span className="font-semibold">{o.name}</span>
                       {o.min_days !== null && (
                         <span className="block text-sm text-muted">
@@ -440,7 +440,7 @@ export default function Checkout() {
                     onChange={() => update({ payment: m })}
                     className="mt-0.5 size-5 accent-[rgb(var(--brand))]"
                   />
-                  <span>
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
                     <span className="font-semibold">{t(METHODS[m][0])}</span>
                     <span className="block text-sm text-muted">
                       {store.payment_mode === "demo" && m === "cod"

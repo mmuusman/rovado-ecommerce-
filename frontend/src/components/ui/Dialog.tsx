@@ -3,6 +3,12 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { t } from "@/lib/i18n";
 import { Button, IconButton } from "./Button";
 
+// Safari does not focus a button that is tapped or clicked. It focuses the page area around it instead, so the last
+// button pressed stands in for the focused element.
+let pressed: HTMLElement | null = null;
+if (typeof document !== "undefined")
+  document.addEventListener("click", (e) => (pressed = (e.target as Element).closest<HTMLElement>("button, a")), true);
+
 interface Props {
   open: boolean;
   onClose: () => void;
@@ -21,13 +27,14 @@ export function Dialog({ open, onClose, title, children, footer, size = "md" }: 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    const opener = document.activeElement as HTMLElement | null;
+    const focused = document.activeElement as HTMLElement | null;
+    const opener = pressed?.isConnected && focused?.contains(pressed) ? pressed : focused;
     if (open && !d.open) d.showModal();
     if (open) document.documentElement.style.overflow = "hidden";
     return () => {
       document.documentElement.style.overflow = "";
-      // The browser returns focus only when it closes the dialog itself, for example on Escape.
-      if (opener?.isConnected && document.activeElement === document.body) opener.focus();
+      // The browser returns focus only when it closes the dialog itself, and in Safari only to the area around the button.
+      if (opener?.isConnected && document.activeElement?.contains(opener)) opener.focus();
     };
   }, [open]);
   if (!open) return null;

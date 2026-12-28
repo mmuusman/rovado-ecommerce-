@@ -637,6 +637,10 @@ const CONFIRM: [string, string][] = [
   ["catalog_confirmed", "Products, prices, stock and photos are real and licensed"],
   ["tax_configuration_confirmed", "The tax rules are correct"],
   ["payment_webhook_confirmed", "The payment provider's webhook has been tested"],
+  [
+    "order_emails_confirmed",
+    "Order emails have been tested and arrive (optional; customers are then told to expect them)",
+  ],
 ];
 export function StoreSettings() {
   const guard = useReauth();

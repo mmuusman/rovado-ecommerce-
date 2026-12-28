@@ -38,17 +38,18 @@ Called as `POST {SUPABASE_URL}/rest/v1/rpc/<name>` with the public key, plus the
 | `admin_request_refund(p_id, p_amount, p_reason, p_idempotency_key)` | `refunds.manage` | Yes |
 | `admin_adjust_stock(p_product_id, p_delta, p_reason)` | `inventory.write` | |
 | `admin_moderate_review(p_id, p_status)` | `reviews.moderate` | |
+| `admin_retry_order_email(p_id)` | `orders.fulfil` | |
 | `admin_customers(p_search, p_limit, p_offset)` | `customers.read` | |
 | `admin_set_role(p_user_id, p_role)` | `staff.manage` | Yes |
 | `admin_settings()`, `admin_update_settings(p_changes)` | `settings.manage` | To change |
 
 ### Payment server only (service key)
 
-`record_payment_event`, `get_payable_order`, `release_expired_reservations`.
+`record_payment_event`, `get_payable_order`, `release_expired_reservations`, `claim_order_emails(p_limit)`, `finish_order_email(p_id, p_outcome, p_provider_ref, p_error)`.
 
 ### Error codes
 
-`CART_EMPTY` `CART_INVALID` `CART_TOO_LARGE` `STOCK_CHANGED` `PRICE_CHANGED` `COUPON_INVALID` `SHIPPING_UNAVAILABLE` `SHIPPING_CHANGED` `CHECKOUT_INVALID` (with a list of fields) `PAYMENT_METHOD_UNAVAILABLE` `IDEMPOTENCY_CONFLICT` `SIGN_IN_REQUIRED` `RATE_LIMITED` `ORDER_NOT_FOUND` `CANNOT_CANCEL` `NOT_PAYABLE` `RETURN_NOT_ELIGIBLE` `RETURN_WINDOW_CLOSED` `RETURN_EXISTS` `SUPPORT_INVALID` `PRODUCT_NOT_FOUND` `NOT_FOUND` `STOCK_INVALID` `INVALID_TRANSITION` `REFUND_FIRST` `REFUND_INVALID` `REFUND_TOO_LARGE` `NOTHING_TO_REFUND` `SETTINGS_INVALID` `NOT_READY` `MFA_FIRST` `REAUTH_REQUIRED`
+`CART_EMPTY` `CART_INVALID` `CART_TOO_LARGE` `STOCK_CHANGED` `PRICE_CHANGED` `COUPON_INVALID` `SHIPPING_UNAVAILABLE` `SHIPPING_CHANGED` `CHECKOUT_INVALID` (with a list of fields) `PAYMENT_METHOD_UNAVAILABLE` `IDEMPOTENCY_CONFLICT` `SIGN_IN_REQUIRED` `RATE_LIMITED` `ORDER_NOT_FOUND` `CANNOT_CANCEL` `NOT_PAYABLE` `RETURN_NOT_ELIGIBLE` `RETURN_WINDOW_CLOSED` `RETURN_EXISTS` `SUPPORT_INVALID` `PRODUCT_NOT_FOUND` `NOT_FOUND` `STOCK_INVALID` `INVALID_TRANSITION` `REFUND_FIRST` `REFUND_INVALID` `REFUND_TOO_LARGE` `NOTHING_TO_REFUND` `SETTINGS_INVALID` `NOT_READY` `MFA_FIRST` `REAUTH_REQUIRED` `SECOND_STEP_REQUIRED` `EMAIL_NOT_RETRYABLE`
 
 ## Payment and assistant server
 
@@ -57,7 +58,7 @@ Errors: `{ "error": { "code", "message" } }`. All answers are `no-store`.
 | Endpoint | Access | Notes |
 |---|---|---|
 | `GET /api/health` | Public | Process is running |
-| `GET /api/ready` | Public | 200 or 503, with `database`, `payments`, `assistant` |
+| `GET /api/ready` | Public | 200 or 503, with `database`, `payments`, `emails`, `assistant` |
 | `POST /api/payments/session` `{ref, token}` | Order owner or link holder | Returns Stripe's page address. 20 a minute |
 | `POST /api/payments/webhook` | Stripe signature | Raw body |
 | `POST /api/payments/refund` `{refund_id}` | `refunds.manage` | Sends a recorded refund once. 30 a minute |

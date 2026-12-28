@@ -26,7 +26,6 @@ export function BottomNav() {
             <NavLink
               to={to}
               end={to === "/"}
-              aria-label={n ? `${label}, ${n}` : undefined}
               className={({ isActive }) =>
                 `flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs font-semibold ${isActive ? "text-brand-strong" : "text-muted"}`
               }
@@ -34,12 +33,19 @@ export function BottomNav() {
               <span className="relative">
                 <Icon aria-hidden className="size-6" />
                 {Boolean(n) && (
-                  <span className="absolute -right-2.5 -top-1 min-w-[1.1rem] rounded-full bg-navy px-1 text-center text-[0.6875rem] font-bold leading-[1.1rem] text-white dark:bg-brand dark:text-brand-on">
+                  <span
+                    aria-hidden
+                    className="absolute -right-[10px] -top-1 min-w-[1.1rem] rounded-full bg-navy px-1 text-center text-[0.6875rem] font-bold leading-[1.1rem] text-white dark:bg-brand dark:text-brand-on"
+                  >
                     {n! > 99 ? "99+" : n}
                   </span>
                 )}
               </span>
-              {label}
+              {/* Read as "Cart, 2". The name must contain the visible word, or voice control cannot find it. */}
+              <span>
+                {label}
+                {Boolean(n) && <span className="sr-only">, {n}</span>}
+              </span>
             </NavLink>
           </li>
         ))}

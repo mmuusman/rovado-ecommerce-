@@ -11,6 +11,7 @@
     "backup": "node tools/backup.mjs backup",
     "backup:check": "node tools/backup.mjs check",
     "backup:restore": "node tools/backup.mjs restore",
+    "staging:guest": "node tools/staging-guest.mjs",
     "staging:signin": "node tools/staging-signin.mjs"
   },
   "devDependencies": {

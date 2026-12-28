@@ -11,7 +11,7 @@ import { Search } from "./Search";
 
 export function Logo({ onDark = false }: { onDark?: boolean }) {
   const img = (src: string, cls: string) => (
-    <img src={src} alt="ROVADO" width={205} height={40} className={`h-7 w-auto sm:h-8 ${cls}`} />
+    <img src={src} alt="ROVADO" width={205} height={40} className={`h-[28px] w-auto sm:h-[32px] ${cls}`} />
   );
   return onDark ? (
     img("/logo-dark.webp", "")
@@ -41,7 +41,7 @@ function Counted({ n, children }: { n: number; children: ReactNode }) {
       {n > 0 && (
         <span
           aria-hidden
-          className="absolute -right-2.5 -top-2 min-w-[1.15rem] rounded-full bg-navy px-1 text-center text-[0.6875rem] font-bold leading-[1.15rem] text-white dark:bg-brand dark:text-brand-on"
+          className="absolute -right-[10px] -top-2 min-w-[1.15rem] rounded-full bg-navy px-1 text-center text-[0.6875rem] font-bold leading-[1.15rem] text-white dark:bg-brand dark:text-brand-on"
         >
           {n > 99 ? "99+" : n}
         </span>
@@ -49,7 +49,8 @@ function Counted({ n, children }: { n: number; children: ReactNode }) {
     </span>
   );
 }
-const icon = "size-11 place-items-center rounded-full hover:bg-ink/10";
+// Pixels, not text units: icons need not grow with enlarged text, and the bar must still fit a phone.
+const icon = "size-[44px] shrink-0 place-items-center rounded-full hover:bg-ink/10";
 
 export function Header() {
   const { data: store } = useStorefront();

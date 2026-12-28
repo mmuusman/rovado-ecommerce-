@@ -43,7 +43,7 @@ create table public.store_settings (
   max_qty_per_line int not null default 10 check (max_qty_per_line between 1 and 100),
   legal_entity_name text, postal_address text, support_email text, support_phone text, support_hours text,
   tax_configuration_confirmed boolean not null default false, policies_confirmed boolean not null default false,
-  payment_webhook_confirmed boolean not null default false, catalog_confirmed boolean not null default false,
+  payment_webhook_confirmed boolean not null default false, order_emails_confirmed boolean not null default false, catalog_confirmed boolean not null default false,
   require_staff_mfa boolean not null default false, updated_at timestamptz not null default now()
 );
 insert into public.store_settings default values;
@@ -224,6 +224,14 @@ create table public.refunds (
   idempotency_key uuid not null unique, requested_by uuid, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (provider, provider_ref)
 );
 create index refunds_order_idx on public.refunds (order_id);
+-- Holds no address: that is read from the order when the message is sent, so nothing outlives the order.
+create table private.order_emails (
+  id bigserial primary key, order_id bigint not null references public.orders(id) on delete cascade, kind text not null, event_key text not null default '', detail jsonb not null default '{}',
+  status text not null default 'queued' check (status in ('queued','sending','accepted','failed','expired')), attempts int not null default 0, next_attempt_at timestamptz not null default now(),
+  provider_ref text, last_error text, created_at timestamptz not null default now(), updated_at timestamptz not null default now(), unique (order_id, kind, event_key)
+);
+create index order_emails_due_idx on private.order_emails (next_attempt_at) where status in ('queued','sending');
+revoke all on private.order_emails from public, anon, authenticated, service_role;
 create table public.order_alerts (
   id bigserial primary key, order_id bigint references public.orders(id) on delete cascade, kind text not null, detail text not null, created_at timestamptz not null default now(), resolved_at timestamptz
 );
@@ -296,10 +304,31 @@ create index storefront_events_created_idx on public.storefront_events (created_
 create table private.rate_limits (bucket text, client text, window_start timestamptz, hits int not null default 1, primary key (bucket, client, window_start));
 
 -- ------------------------------------------------------- row level security
+-- Whoever turned on two-step verification must have entered the code. Asking for it only on the sign-in page would
+-- leave a stolen password enough for anyone who calls the API directly.
+create or replace function public.second_step_done() returns boolean language sql stable security definer set search_path = '' as $$
+  select coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2' or not exists (select 1 from auth.mfa_factors where user_id = auth.uid() and status = 'verified');
+$$;
+revoke all on function public.second_step_done() from public, anon;
+grant execute on function public.second_step_done() to authenticated, service_role;
 create or replace function public.has_permission(p_permission text) returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.profiles p join public.role_permissions r on r.role = p.role where p.id = auth.uid() and r.permission = p_permission)
-    and (coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2' or not (select require_staff_mfa from public.store_settings));
+    and (coalesce(auth.jwt()->>'aal', 'aal1') = 'aal2' or not (select require_staff_mfa from public.store_settings)) and public.second_step_done();
 $$;
+-- The functions kept for the old site ask is_admin(), so it must hold administrators to the same rules.
+create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = '' as $$
+  select public.has_permission('staff.manage');
+$$;
+create or replace function public.get_order_details(p_order_id bigint)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_order jsonb; v_items jsonb;
+begin
+  select to_jsonb(o.*) into v_order from public.orders o
+  where o.id = p_order_id and ((o.user_id = auth.uid() and public.second_step_done()) or public.is_admin() or not public.is_end_user_request());
+  if v_order is null then return null; end if;
+  select jsonb_agg(to_jsonb(oi.*)) into v_items from public.order_items oi where oi.order_id = p_order_id;
+  return v_order || jsonb_build_object('order_items', coalesce(v_items, '[]'::jsonb));
+end $$;
 create trigger prepare_review before insert or update on public.reviews for each row execute function public.prepare_review();
 
 do $$ declare t text; begin
@@ -359,6 +388,12 @@ create policy contacts_staff_read on public.contacts for select to authenticated
 create policy contacts_staff_update on public.contacts for update to authenticated using (public.has_permission('support.manage')) with check (public.has_permission('support.manage'));
 drop policy "Anyone can read reviews" on public.reviews;
 create policy reviews_public_read on public.reviews for select using (status = 'approved' or user_id = auth.uid() or public.has_permission('reviews.moderate'));
+
+do $$ declare t text; begin
+  foreach t in array array['orders','order_items','profiles','addresses','wishlist','contacts','return_requests','account_requests'] loop
+    execute format('create policy second_step on public.%I as restrictive for all to authenticated using ((select public.second_step_done()))', t);
+  end loop;
+end $$;
 
 -- Audit trail for direct edits by staff.
 create or replace function public.audit_row_change() returns trigger language plpgsql security definer set search_path = '' as $$

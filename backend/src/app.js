@@ -24,7 +24,7 @@ export function createApp(config, { stripeOptions, generate } = {}) {
   app.get("/api/ready", route(async (_req, res) => {
     const db = publicDb ?? serviceDb;
     const database = db ? await db.rpc("get_storefront").then(() => true, () => false) : false;
-    res.status(database ? 200 : 503).json({ database, payments: config.paymentsReady, assistant: config.assistantReady });
+    res.status(database ? 200 : 503).json({ database, payments: config.paymentsReady, emails: config.emailsReady, assistant: config.assistantReady });
   }));
   app.use("/api/payments", paymentRoutes({ config, db: serviceDb, stripeOptions }));
   app.use("/api/assistant", assistantRoutes({ config, db: publicDb, generate }));

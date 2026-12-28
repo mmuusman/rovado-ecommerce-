@@ -6,6 +6,11 @@ create table auth.users (
   id uuid primary key default gen_random_uuid(), email text unique, encrypted_password text,
   email_confirmed_at timestamptz, raw_user_meta_data jsonb default '{}', created_at timestamptz default now()
 );
+create type auth.factor_type as enum ('totp', 'webauthn', 'phone'); create type auth.factor_status as enum ('unverified', 'verified');
+create table auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id) on delete cascade, friendly_name text, factor_type auth.factor_type not null,
+  status auth.factor_status not null default 'unverified', secret text, created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
 create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
 create function auth.uid() returns uuid language sql stable as $$ select nullif(auth.jwt()->>'sub', '')::uuid $$;
 create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;

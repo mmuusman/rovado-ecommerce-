@@ -6,7 +6,7 @@ import { Totals } from "@/components/order/Totals";
 import { Button } from "@/components/ui/Button";
 import { Table } from "@/components/ui/Controls";
 import { ConfirmDialog, Dialog } from "@/components/ui/Dialog";
-import { Alert, Badge, Breadcrumbs, PageHeading } from "@/components/ui/Feedback";
+import { Alert, Badge, Breadcrumbs, PageHeading, type BadgeTone } from "@/components/ui/Feedback";
 import { Field, SelectField, TextareaField } from "@/components/ui/Field";
 import { rpc, serverApi } from "@/lib/api";
 import { countryName, formatDateTime, formatMoney, t } from "@/lib/i18n";
@@ -66,7 +66,7 @@ export function AdminOrders() {
         className="flex flex-wrap items-end gap-3"
       >
         <Field
-          className="min-w-60 flex-1"
+          className="min-w-[min(15rem,100%)] flex-1"
           label={t("Order number or email")}
           name="q"
           type="search"
@@ -134,6 +134,26 @@ export function AdminOrders() {
   );
 }
 
+const EMAIL_KINDS: Record<string, string> = {
+  order_received: "Order received",
+  order_paid: "Payment received",
+  payment_failed: "Payment not completed",
+  order_shipped: "Shipped",
+  order_delivered: "Delivered",
+  order_cancelled: "Cancelled",
+  refund_made: "Refund made",
+  return_requested: "Return requested",
+  return_approved: "Return approved",
+  return_rejected: "Return declined",
+  return_received: "Return received",
+};
+const EMAIL_STATES: Record<AdminOrder["emails"][number]["status"], [string, BadgeTone]> = {
+  queued: ["Waiting", "neutral"],
+  sending: ["Sending", "neutral"],
+  accepted: ["Handed over", "ok"],
+  failed: ["Not sent", "danger"],
+  expired: ["Too old to send", "warn"],
+};
 export function AdminOrderDetail() {
   const { id } = useParams();
   const oid = Number(id);
@@ -372,6 +392,41 @@ export function AdminOrderDetail() {
                     </p>
                   )}
                 </section>
+                {o.emails.length > 0 && (
+                  <section aria-labelledby="mails" className="panel space-y-3 p-5 text-sm">
+                    <h2 id="mails" className="text-lg">
+                      {t("Emails to the customer")}
+                    </h2>
+                    <ul className="space-y-3">
+                      {o.emails.map((m) => (
+                        <li key={m.id} className="flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            {t(EMAIL_KINDS[m.kind] ?? m.kind.replaceAll("_", " "))}
+                            <span className="block text-muted">{formatDateTime(m.at)}</span>
+                          </span>
+                          <Badge tone={EMAIL_STATES[m.status][1]}>{t(EMAIL_STATES[m.status][0])}</Badge>
+                          {(m.status === "failed" || m.status === "expired") && can("orders.fulfil") && (
+                            <Button
+                              variant="secondary"
+                              busy={busy}
+                              onClick={() =>
+                                void change(async () => {
+                                  await rpc("admin_retry_order_email", { p_id: m.id });
+                                  return rpc("admin_order", { p_id: oid });
+                                }, t("The email will be sent again"))
+                              }
+                            >
+                              {t("Send again")}
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="text-muted">
+                      {t("“Handed over” means the email service accepted it, not that it was read.")}
+                    </p>
+                  </section>
+                )}
                 <section aria-labelledby="hist" className="panel p-5">
                   <h2 id="hist" className="mb-4 text-lg">
                     {t("History")}

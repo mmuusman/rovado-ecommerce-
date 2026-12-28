@@ -9,7 +9,7 @@ import { asApiError, rpc } from "@/lib/api";
 import { formatDate, t } from "@/lib/i18n";
 import { useQuery } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
-import { getSupabase, unwrap } from "@/lib/supabase";
+import { checkPassword, getSupabase, unwrap } from "@/lib/supabase";
 import { authError, useAuth } from "@/state/auth";
 import { toast } from "@/state/toast";
 
@@ -19,6 +19,7 @@ const fail = (e: unknown) => {
 };
 export function Security() {
   const { user, ensureLoaded, signOut, refreshAccess } = useAuth();
+  const guard = useReauth();
   useSeo({ title: t("Sign-in and security"), noindex: true });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -39,15 +40,17 @@ export function Security() {
     setBusy(true);
     try {
       const s = await ensureLoaded();
-      const check = await s.auth.signInWithPassword({ email: user!.email!, password: v.current! });
-      if (check.error)
+      const wrong = factors.data?.length
+        ? await checkPassword(user!.email!, v.current!)
+        : (await s.auth.signInWithPassword({ email: user!.email!, password: v.current! })).error;
+      if (wrong)
         return setError(
-          check.error.code === "invalid_credentials"
-            ? t("Your current password is not correct.")
-            : authError(check.error).message,
+          wrong.code === "invalid_credentials" ? t("Your current password is not correct.") : authError(wrong).message,
         );
-      const { error: x } = await s.auth.updateUser({ password: v.next });
-      if (x) return setError(authError(x).message);
+      await guard(async () => {
+        const { error: x } = await s.auth.updateUser({ password: v.next });
+        if (x) throw authError(x);
+      });
       await s.auth.signOut({ scope: "others" });
       form.reset();
       toast(t("Password changed. Other devices have been signed out."));
@@ -69,12 +72,10 @@ export function Security() {
   };
   const verify = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const code = String(new FormData(e.currentTarget).get("code")).trim();
     try {
       const s = await ensureLoaded();
-      const { error: x } = await s.auth.mfa.challengeAndVerify({
-        factorId: enrol!.id,
-        code: String(new FormData(e.currentTarget).get("code")).trim(),
-      });
+      const { error: x } = await s.auth.mfa.challengeAndVerify({ factorId: enrol!.id, code });
       if (x) throw authError(x);
       setEnrol(null);
       await factors.refetch();
@@ -87,9 +88,12 @@ export function Security() {
   const remove = async () => {
     try {
       const s = await ensureLoaded();
-      const { error: x } = await s.auth.mfa.unenroll({ factorId: factors.data![0]! });
-      if (x) throw authError(x);
+      await guard(async () => {
+        const { error: x } = await s.auth.mfa.unenroll({ factorId: factors.data![0]! });
+        if (x) throw authError(x);
+      });
       await factors.refetch();
+      await refreshAccess();
       toast(t("Two-step verification is off"));
     } catch (x) {
       fail(x);

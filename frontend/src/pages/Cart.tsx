@@ -156,7 +156,7 @@ export default function CartPage() {
             return (
               <li
                 key={i.id}
-                className="grid grid-cols-[5rem_minmax(0,1fr)] gap-x-4 gap-y-3 p-4 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto] sm:p-5"
+                className="grid grid-cols-[80px_minmax(0,1fr)] gap-x-[16px] gap-y-3 p-4 sm:grid-cols-[6.5rem_minmax(0,1fr)_auto] sm:p-5"
               >
                 <Link to={`/product/${i.slug}`} tabIndex={-1} aria-hidden className="row-span-2 sm:row-span-1">
                   <ProductImage
@@ -185,7 +185,7 @@ export default function CartPage() {
                   <p className="font-display text-lg font-bold tabular-nums">
                     {formatMoney(price * i.qty, quote?.currency)}
                   </p>
-                  <div className="flex items-center gap-1">
+                  <div className="flex flex-wrap items-center gap-1">
                     <Quantity
                       value={i.qty}
                       max={Math.max(line?.max_qty ?? store?.max_qty_per_line ?? 10, 1)}
@@ -195,7 +195,7 @@ export default function CartPage() {
                     <button
                       type="button"
                       aria-label={t("Remove {name}", { name: i.title })}
-                      className="grid size-11 place-items-center rounded-full text-muted hover:bg-ink/10 hover:text-danger"
+                      className="grid size-[44px] place-items-center rounded-full text-muted hover:bg-ink/10 hover:text-danger"
                       onClick={() => remove(i.id)}
                     >
                       <Trash2 aria-hidden className="size-5" />

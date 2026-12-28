@@ -18,6 +18,13 @@ test("a product goes from draft to the store, gets stock, and is archived", asyn
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page.getByText(/Photo addresses must start with/)).toBeVisible();
   await page.getByLabel("Main photo address").fill("/placeholder-product.svg");
+  // A 3000-pixel photo is shrunk before it leaves the browser, then becomes the main one.
+  const big = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 3000; c.height = 1500; const x = c.getContext("2d"); for (let i = 0; i < 400; i++) { x.fillStyle = `hsl(${i * 37} 80% 50%)`; x.fillRect((i * 151) % 2900, (i * 83) % 1400, 180, 120); } return c.toDataURL("image/png").split(",")[1]; });
+  await page.getByLabel("Upload photos").setInputFiles({ name: "laptop.png", mimeType: "image/png", buffer: Buffer.from(big, "base64") });
+  await expect(page.getByText("Photos added: 1. Save the product to keep them.")).toBeVisible();
+  await page.getByRole("button", { name: "Make photo 2 the main photo" }).click();
+  await expect(page.getByLabel("Main photo address")).toHaveValue(/\/product-photos\/[\w-]+\.(webp|jpg)$/);
+  expect(await page.getByRole("img", { name: "Photo 1" }).evaluate(async (i) => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; })).toEqual([1200, 600]);
   await page.getByRole("button", { name: "Save product" }).click();
   await expect(page).toHaveURL(/\/admin\/products\/\d+$/);
   await page.getByRole("button", { name: "Adjust stock" }).click();
@@ -29,6 +36,7 @@ test("a product goes from draft to the store, gets stock, and is archived", asyn
   await page.getByRole("link", { name: "View in store" }).click();
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
   await expect(page.getByText("$512.50").first()).toBeVisible();
+  await expect(page.getByRole("main").locator('img[src*="/product-photos/"]').first()).toBeVisible();
   const inStore = page.url();
   await page.goto(editor);
   await page.getByLabel("Status").selectOption("archived");
@@ -88,14 +96,18 @@ test("a card refund needs the password again and is made once", async ({ page, b
   await expect(dialog).toHaveCount(0);
   await expect(async () => { await staff.reload(); await expect(staff.getByText("Partly refunded").first()).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 15_000 });
   await expect(staff.getByRole("table", { name: "Payments and refunds" }).getByText("−$100")).toHaveCount(1);
+  const mails = staff.getByRole("region", { name: "Emails to the customer" });
+  await expect(mails.getByRole("listitem")).toHaveText([/Payment received.*Waiting/s, /Refund made.*Waiting/s]); // queued: no email service is connected here
   await staff.close();
   await page.reload();
   await expect(page.getByText("Refunded so far: $100")).toBeVisible();
 });
 
-test("every admin section opens for an administrator", async ({ page }) => {
+test("every admin section opens for an administrator @phone", async ({ page }) => {
   await signIn(page, "admin", "/admin");
+  const small = page.viewportSize().width < 1024;
   for (const name of ["Overview", "Orders", "Products", "Returns", "Support", "Reviews", "Customers and staff", "Offers", "Delivery and tax", "Store settings", "Activity log"]) {
+    if (small) await page.getByRole("button", { name: "Open menu" }).click(); // on a phone the sections are behind a button
     await page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name, exact: true }).click();
     await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
     await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);

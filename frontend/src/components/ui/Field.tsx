@@ -10,7 +10,7 @@ import {
 import { t } from "@/lib/i18n";
 
 const CONTROL =
-  "block w-full min-h-11 rounded-control border border-control bg-surface px-3 text-base text-ink placeholder:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger disabled:opacity-60";
+  "block w-full min-w-0 min-h-11 rounded-control border border-control bg-surface px-3 text-base text-ink placeholder:text-muted aria-[invalid=true]:border-danger aria-[invalid=true]:ring-1 aria-[invalid=true]:ring-danger disabled:opacity-60";
 interface Shared {
   label: string;
   error?: string | null;
@@ -31,7 +31,7 @@ function Wrap({ label, error, hint, className = "", optional, children }: WrapPr
   const id = useId();
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
   return (
-    <div className={className}>
+    <div className={`min-w-0 ${className}`}>
       <label htmlFor={id} className="mb-1.5 block text-sm font-semibold">
         {label}
         {optional && <span className="font-normal text-muted"> {t("(optional)")}</span>}

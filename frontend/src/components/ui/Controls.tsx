@@ -17,7 +17,7 @@ export function Quantity({
   label: string;
   disabled?: boolean;
 }) {
-  const btn = "grid size-11 place-items-center hover:bg-ink/10 disabled:opacity-35 disabled:hover:bg-transparent";
+  const btn = "grid size-[44px] place-items-center hover:bg-ink/10 disabled:opacity-35 disabled:hover:bg-transparent";
   return (
     <div
       role="group"

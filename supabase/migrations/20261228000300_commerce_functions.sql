@@ -10,6 +10,9 @@ begin raise exception using message = p_message, hint = p_code, detail = p_detai
 create or replace function private.require_permission(p text) returns void language plpgsql stable set search_path = '' as $$
 begin if not public.has_permission(p) then raise exception 'You do not have permission to do this.' using errcode = '42501', hint = 'FORBIDDEN'; end if; end $$;
 
+create or replace function private.require_second_step() returns void language plpgsql stable set search_path = '' as $$
+begin if not public.second_step_done() then raise exception 'Enter the code from your authenticator app to continue.' using errcode = '42501', hint = 'SECOND_STEP_REQUIRED'; end if; end $$;
+
 -- High-risk actions need a password (or MFA) check in the last 15 minutes, not just a live session.
 create or replace function private.require_recent_auth() returns void language plpgsql stable set search_path = '' as $$
 begin
@@ -244,7 +247,7 @@ end $$;
 create or replace function private.authorise_order(p_ref text, p_token text) returns bigint language plpgsql stable set search_path = '' as $$
 declare v_id bigint;
 begin
-  select id into v_id from public.orders where public_ref = upper(btrim(p_ref)) and ((user_id is not null and user_id = auth.uid()) or p_token = private.guest_token(public_ref));
+  select id into v_id from public.orders where public_ref = upper(btrim(p_ref)) and ((user_id is not null and user_id = auth.uid() and public.second_step_done()) or p_token = private.guest_token(public_ref));
   if v_id is null then perform private.fail('ORDER_NOT_FOUND', 'We could not find that order. Check the reference, or sign in to the account that placed it.'); end if;
   return v_id;
 end $$;

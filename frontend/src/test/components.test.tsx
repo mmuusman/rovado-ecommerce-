@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
@@ -56,6 +56,25 @@ describe("buttons and dialogs", () => {
     close.focus();
     await userEvent.click(close);
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
+  });
+  it("returns focus in Safari too, where a pressed button never had it", () => {
+    const Demo = () => {
+      const [open, set] = useState(false);
+      return (
+        <main tabIndex={-1}>
+          <Button onClick={() => set(true)}>Open</Button>
+          <Dialog open={open} onClose={() => set(false)} title="Filters">
+            <p>Hello</p>
+          </Dialog>
+        </main>
+      );
+    };
+    render(<Demo />);
+    screen.getByRole("main").focus(); // Safari focuses the area around the button, not the button
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    expect(screen.getByRole("main")).toHaveFocus();
+    fireEvent(screen.getByRole("dialog"), new Event("close"));
     expect(screen.getByRole("button", { name: "Open" })).toHaveFocus();
   });
   it("acts only after confirmation", async () => {

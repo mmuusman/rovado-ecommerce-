@@ -22,7 +22,7 @@ export function ReauthProvider({ children }: { children: ReactNode }) {
       try {
         return await action();
       } catch (e) {
-        if (asApiError(e).code !== "REAUTH_REQUIRED") throw e;
+        if (!["REAUTH_REQUIRED", "INSUFFICIENT_AAL"].includes(asApiError(e).code)) throw e;
         const { data } = await (await ensureLoaded()).auth.mfa.listFactors();
         setError(null);
         setMode(data?.totp.length ? "code" : "password");

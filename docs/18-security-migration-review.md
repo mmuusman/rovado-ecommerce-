@@ -4,20 +4,15 @@ Subject: [`20261228000100_security_lockdown.sql`](../supabase/migrations/2026122
 
 ## Decision
 
-**NO-GO today, for one reason: there is no backup of the live database.** The migration passed every local check and a full rehearsal on a second hosted project.
+**GO, once the owner approves this exact file for the live database.** It passed every local check and a full rehearsal on a second hosted project. It deletes no stored data.
 
-It becomes **GO** when:
-
-1. `npm --prefix tests run backup` has finished with `BACKUP VERIFIED` against the live database (needs the database password, which only the owner has).
-2. The owner approves this exact file.
-
-Advised before that, about five minutes: the [sign-in check on staging](#not-proven-yet).
+**Accepted risk: there is no backup of the live database.** The owner decided on 28 December 2026 not to make one. The file cancels itself if any stored value changes, and the emergency script reverses it exactly. Neither helps if something outside this file damages the data.
 
 Waiting has a cost: until it is applied, anyone can read and change any order, and any customer can become an administrator.
 
 ## Status of the live database
 
-Untouched. An attempt on 28 December expired while waiting for confirmation and never ran. Checked afterwards: no migration recorded, the structure checksum is `cf5f3ba79270daedcd7374c21e144346` (identical to the local copy), and orders, order items, products and profiles have the same checksums as before the attempt.
+Untouched. An attempt on 28 December expired while waiting for confirmation and never ran. Checked last on the evening of 28 December, after all staging work: nothing is applied, the structure checksum is `cf5f3ba79270daedcd7374c21e144346`, identical to the local copy, and orders, order items, products and profiles have the same checksums as before the attempt.
 
 ## Every destructive-looking operation
 
@@ -26,7 +21,7 @@ Untouched. An attempt on 28 December expired while waiting for confirmation and 
 | `DELETE` of rows | none | — |
 | `TRUNCATE` of tables | none | The checkout function empties its own temporary list; it exists only during that checkout |
 | `DROP TABLE`, `DROP COLUMN` | none | — |
-| `UPDATE` 1 | `reviews.user_email`, 1 row | **The only stored value that is cleared.** The address was public. It stays on the reviewer's account; the migration checks that first and cancels itself otherwise |
+| `UPDATE` 1 | `reviews.user_email`, 1 row | The address was public. It is **moved, letter for letter,** to `private.review_emails`, which only the database owner can read. The migration cancels itself if the copy is missing |
 | `UPDATE` 2 | `storage.buckets`, 1 row | Setting only: profile pictures must be JPEG, PNG or WebP. The 4 stored files are JPEG |
 | `DROP POLICY` ×3 | `orders`, `order_items` | Permission to insert orders directly, or update them outside the functions |
 | `DROP POLICY` ×7 | `storage.objects` | Permission for any customer to replace or delete anyone's picture. Replaced by one policy: own folder only |
@@ -38,13 +33,13 @@ Untouched. An attempt on 28 December expired while waiting for confirmation and 
 
 `UPDATE` also appears inside two functions. They run later, when someone uses them: one changes the status of one order, the other reduces stock when an order is placed.
 
-Also changed: four functions replaced (same names and results), three added, two triggers added, new orders default to `pending` instead of `paid`, and stock can no longer go below zero.
+Also changed: a private schema with one table, four functions replaced (same names and results), three added, two triggers added, new orders default to `pending` instead of `paid`, and stock can no longer go below zero.
 
 ## Safeguards
 
-- **All or nothing.** It fingerprints 11 tables first, compares them at the end and cancels everything if a value differs. Tested with a deleted row, a changed price and an extra row: each time nothing was applied.
+- **All or nothing.** It fingerprints 11 tables first, compares them at the end and cancels everything if a value differs. Tested with a deleted row, a changed price, an extra row and a lost email: each time nothing was applied.
 - **Does not hold up the shop.** It gives up after 5 seconds if the tables are busy. On a copy with live's row counts it took under 50 ms.
-- **Two ways back.** The normal rollback returns blocked features and keeps the holes closed. The [emergency script](../supabase/rollback/emergency/20261228000100_restore_original.sql) returns the database to exactly what is live today, holes included, and keeps newer orders. Tested: structure and every row identical, and the migration applies again afterwards.
+- **Two ways back.** The normal rollback returns blocked features and keeps the holes closed. The [emergency script](../supabase/rollback/emergency/20261228000100_restore_original.sql) returns the database to exactly what is live today, holes included, and keeps newer orders. Tested locally and on staging: structure and every row identical, including the reviewer's email, and the migration applies again afterwards.
 
 ## Test results
 
@@ -52,10 +47,10 @@ The local copy has the same structure as live: tables, functions, policies, perm
 
 | Check | Result |
 |---|---|
-| Database and server tests | 196 of 196 |
+| Database and server tests | 212 of 212 |
 | 10 attacks before the migration | all succeed, which shows the copy has live's holes |
 | The same 10 attacks after it | all refused |
-| **Copy shaped like live** (29 accounts, 40 orders, 49 items, 18 products; names and contact details replaced) | every row unchanged except the review email |
+| **Copy shaped like live** (29 accounts, 40 orders, 49 items, 18 products; names and contact details replaced) | every row unchanged; the review email is in the private table |
 | 28 customers | each sees exactly their own orders; 1,095 attempts to open someone else's were refused |
 | Visitor / administrator | 0 orders / all 40 orders, 49 items, 29 customers |
 | 28 customers trying to become administrator | 0 succeeded |
@@ -74,7 +69,7 @@ The local copy has the same structure as live: tables, functions, policies, perm
 
 ## Staging rehearsal
 
-Done on 28 December 2026 on `rovado-staging`, a second hosted project with invented data only (29 accounts without passwords, 40 orders, 49 items, 18 products). The owner confirmed each step in Supabase's own prompt.
+Done twice on 28 December 2026 on `rovado-staging`, a second hosted project with invented data only (29 accounts without passwords, 40 orders, 49 items, 18 products). The owner confirmed each step in Supabase's own prompt.
 
 | Step | Result |
 |---|---|
@@ -90,24 +85,35 @@ Done on 28 December 2026 on `rovado-staging`, a second hosted project with inven
 | **Full undo**, after 2 newer orders | Structure back to live's checksum, review and picture setting as before, both orders kept |
 | **Migration applied again** | All attacks stopped. Four server-only permissions were left over from the undo script: fixed, see below |
 
+**Second rehearsal, with the version that keeps the email** (file checksum `a322f7126c1f02f243b8d243f4ff7b60`, line endings and trailing spaces normalised):
+
+| Step | Result |
+|---|---|
+| Starting point | Structure identical to live again |
+| Migration applied | Structure `f36e5ba32a79e1828ad1c474a191f8a1` as predicted. No row added or removed. The email is in the private table; visitors, customers and the server role cannot reach it |
+| 10 attacks | All stopped |
+| Customers and staff | 28 of 28 see exactly their own orders; a customer can order; the administrator sees all 42, changes a status and a price |
+| Undo with the current script | Structure and **every row in all 12 tables checked** identical to the starting point, email included |
+| Migration applied again | Same result, all attacks stopped |
+
 The customer and staff rows were run inside the hosted database with each person's identity, not through a signed-in browser.
+
+**The rest of the new version, on top of it.** Migrations 2 to 7 were then applied to the same project. The structure is identical to the local copy the tests use. The stored text is identical to the files, except that three functions of migrations 2 and 5 were corrected afterwards, on staging and in the files. All 10 attacks are still stopped. `npm --prefix tests run staging:guest` passes 45 checks through the real web API: a guest shops, orders and cancels, and a visitor is refused everything else. Inside the database, two-step verification, staff rights, photo upload and the email queue behave as in the local tests. Staging is left in this state.
 
 ## Not proven yet
 
 1. **A real sign-in and picture upload on a hosted project.** The rules behind them are tested; Supabase's sign-in service and file storage with a signed-in customer are not. To check:
    1. In the Supabase dashboard open **rovado-staging** → Authentication → Users → Add user → Create new user. Use an invented address and a new password, and tick **Auto Confirm User**.
    2. Run `npm --prefix tests run staging:signin` and enter them. It should end with `SIGN-IN AND STORAGE VERIFIED`.
-2. **A backup of the real data.** The tool is tested on copies, not yet on the live project.
-3. **The corrected line of the undo script on a hosted project.** It is tested locally; staging ran the version before the correction.
+2. **How it behaves on the real data.** Live has the same structure as staging, but its rows are the owner's own. The self-check covers that: any unexpected change cancels everything.
 
 ## Applying it, once approved
 
-1. Run the backup. Keep the folder private.
-2. Compare live's structure with the record (`tests/harness/catalog.sql`). Stop if it differs.
-3. Apply this one file. Supabase asks the owner to confirm, and the request expires after 10 minutes. Check that it names the live project.
-4. The structure checksum must become `f36e5ba32a79e1828ad1c474a191f8a1`, and row counts must match.
-5. Try the attacks as a visitor, and sign in, open an order and place a cash order on the live site.
-6. If the shop is unusable, run the emergency script, then investigate.
+1. Compare live's structure with the record (`tests/harness/catalog.sql`). Stop if it differs.
+2. Apply this one file. Supabase asks the owner to confirm, and the request expires after 10 minutes. Check that it names the live project.
+3. The structure checksum must become `f36e5ba32a79e1828ad1c474a191f8a1`, and row counts must match.
+4. Try the attacks as a visitor, reading only. The owner signs in on the live site, opens an order and, if they wish, places a cash order; it becomes a real record.
+5. If the shop is unusable, run the emergency script, then investigate.
 
 ## Exact difference
 
@@ -127,6 +133,8 @@ The complete SQL is the migration file. Its effect on the structure:
 - execute get_order_details, update_order_status_admin      visitor, supabase_auth_admin
 - execute handle_new_user, auto_confirm_user                everyone except supabase_auth_admin
 - execute rls_auto_enable                                   everyone
++ schema  private, closed to every API role
++ table   private.review_emails (review_id, user_email, moved_at)
 + function is_end_user_request, guard_profile_privileges, strip_review_email
 ~ function create_order_secure, get_order_details, update_order_status_admin, auto_confirm_user
 + trigger profiles.guard_profile_privileges, reviews.strip_review_email
@@ -144,4 +152,9 @@ The complete SQL is the migration file. Its effect on the structure:
 | Saving store settings would have been refused: live rejects `UPDATE` without `WHERE` | Migration 4, not applied | Fixed; a test checks every function |
 | The rollback removed the 5 MB picture limit that live already had | Rollback script | Fixed |
 | The full undo named the server role in its permissions, so four of them survived a later re-apply. Shoppers cannot use that role | Emergency undo script, found on staging | Fixed; the test now compares both applies |
-| The guide relied on `supabase db dump`, which needs Docker | Deployment guide | Replaced by a tested tool |
+| The first version cleared the public email instead of keeping it | This migration | Fixed: it is moved to a private table, and the undo puts it back |
+| Later migrations overwrote old category and product names without a copy | Migration 2, not applied | Fixed: originals are kept in `private.backup_20261228_*` |
+| Access rules were asked again for every row, which made order lists slow with many orders | Found by Supabase's own check on staging | Fixed in migration 7 |
+| Two functions kept for the old site did not ask for the two-step code, so a stolen password could still open orders of someone who had turned it on | Migration 2, not applied to live | Fixed; the test fails without it. Every other function a customer can call was checked |
+| "Send again" reused the old duplicate-protection key, so the provider could refuse a corrected email | Migration 5, not applied to live | Fixed and tested |
+| The guide relied on `supabase db dump`, which needs Docker | Deployment guide | Replaced by a tested, optional tool |

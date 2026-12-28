@@ -39,6 +39,7 @@ test("search suggests products, tolerates typing mistakes and explains empty res
 });
 
 test("filters and sorting live in the address, so Back and sharing work", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 }); // the filters stand beside the list; phones have a sheet, tested below
   await page.goto("/category/cellphones");
   await page.getByRole("checkbox", { name: /Samsung/ }).check();
   await expect(page).toHaveURL(/brand=Samsung/);

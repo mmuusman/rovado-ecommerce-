@@ -227,7 +227,7 @@ export function Support() {
                       className="flex flex-wrap items-end gap-2"
                     >
                       <Field
-                        className="min-w-52 flex-1"
+                        className="min-w-[min(13rem,100%)] flex-1"
                         label={t("Internal note")}
                         name="note"
                         optional

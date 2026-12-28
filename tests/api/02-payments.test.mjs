@@ -150,7 +150,7 @@ describe("transport", () => {
     expect(r.headers.get("x-powered-by")).toBeNull();
   });
   it("reports readiness from the real database", async () => {
-    expect(await (await fetch(`${base}/api/ready`)).json()).toEqual({ database: true, payments: true, assistant: false });
+    expect(await (await fetch(`${base}/api/ready`)).json()).toEqual({ database: true, payments: true, emails: false, assistant: false });
     api.faults.failNext = "get_storefront";
     expect((await fetch(`${base}/api/ready`)).status).toBe(503);
   });

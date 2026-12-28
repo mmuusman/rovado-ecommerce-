@@ -33,7 +33,7 @@ erDiagram
 | Stock and offers | `inventory_movements`, `promotions`, `coupon_redemptions` |
 | Rules | `store_settings` (one row), `shipping_zones`, `shipping_methods`, `tax_rules`, `country_rules`, `role_permissions` |
 | Records | `admin_audit_logs`, `account_requests`, `storefront_events` |
-| Private schema (no API access) | `order_transitions`, `rate_limits`, `secrets`, `backup_20261228_orders` |
+| Private schema (no API access) | `order_transitions`, `rate_limits`, `secrets`, `order_emails`, `review_emails`, `backup_20261228_orders`, `_products`, `_categories` |
 
 **Not added:** `brands` (a text column is enough for five brands), `product_variants` (no product has any), `carts` (the cart lives on the device; prices never do).
 
@@ -63,6 +63,8 @@ Row-level security is on for every table in `public`.
 
 Orders, payments, refunds and roles have no direct write access for anyone. Functions change them after checking permission.
 
+Someone who turned on two-step verification gets nothing personal until the code has been entered: a restrictive policy on eight tables and the matching functions check `second_step_done()`.
+
 ## Migrations
 
 | Order | File | Effect | Old site keeps working |
@@ -72,11 +74,14 @@ Orders, payments, refunds and roles have no direct write access for anyone. Func
 | 2 | `20261228000200_commerce_schema` | New tables, rules, roles | Yes, tested |
 | 3 | `20261228000300_commerce_functions` | Checkout, orders, payments | Yes, tested |
 | 4 | `20261228000400_catalog_and_admin_functions` | Catalogue, staff functions | Yes, tested |
+| 5 | `20261228000500_order_emails` | Queues order emails, hands them to the server | Yes, tested |
+| 6 | `20261228000600_product_photos` | Storage for product photos | Yes, tested |
+| 7 | `20261228000700_query_speed` | Row rules evaluated once per query, six indexes. No rule changes | Yes, tested |
 | Later, by hand | `post-release/20261228_remove_legacy_checkout` | Removes what only the old site used | No, on purpose |
 
-Changes only add; nothing is dropped until the old site is gone. Payment labels that are corrected (12 mock orders become "simulated") are first copied to `private.backup_20261228_orders`.
+Changes only add; nothing is dropped until the old site is gone. Values that are corrected (12 mock orders become "simulated"; category names, product titles and addresses are tidied) are first copied to `private.backup_20261228_*`, and reviewers' emails to `private.review_emails`.
 
-`supabase/rollback` undoes each step. A test applies all four with new orders present and checks that the old checkout still works. Rollback does not reopen the security holes.
+`supabase/rollback` undoes each step. A test applies all of them with new orders present and checks that the old checkout still works. Rollback does not reopen the security holes.
 
 ## Retention
 

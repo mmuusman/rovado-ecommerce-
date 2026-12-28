@@ -8,6 +8,7 @@ import { Alert, EmptyState, ErrorState, Loading, PageHeading } from "@/component
 import { Field } from "@/components/ui/Field";
 import { asApiError } from "@/lib/api";
 import { formatDate, formatMoney, t } from "@/lib/i18n";
+import { isPhoto, PHOTO_TYPES, preparePhoto } from "@/lib/photo";
 import { useQuery } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
 import { getSupabase, unwrap } from "@/lib/supabase";
@@ -22,13 +23,14 @@ const LINKS = [
   ["/account/privacy", "Privacy"],
 ] as const;
 export default function AccountLayout() {
-  const { status, user, signOut } = useAuth();
+  const { status, user, access, signOut } = useAuth();
   const { pathname } = useLocation();
   const wasSignedIn = useRef(false);
   if (status === "user") wasSignedIn.current = true;
   if (status === "loading") return <Loading label={t("Loading your account")} />;
   if (status === "guest")
     return <Navigate to={wasSignedIn.current ? "/" : `/login?next=${encodeURIComponent(pathname)}`} replace />;
+  if (access?.code_required) return <Navigate to={`/login?mfa=1&next=${encodeURIComponent(pathname)}`} replace />;
   return (
     <ReauthProvider>
       <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-[14rem_minmax(0,1fr)]">
@@ -149,17 +151,6 @@ interface ProfileRow {
   phone: string | null;
   avatar_url: string | null;
 }
-/** Shrinks a photo in the browser, which also removes any location data stored in it. */
-async function squarePhoto(file: File): Promise<Blob> {
-  const image = await createImageBitmap(file);
-  const side = Math.min(image.width, image.height);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 256;
-  canvas
-    .getContext("2d")!
-    .drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 256, 256);
-  return new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("photo"))), "image/jpeg", 0.88));
-}
 export function Profile() {
   const { user } = useAuth();
   const id = user!.id;
@@ -197,15 +188,14 @@ export function Profile() {
   };
   const upload = async (file: File | undefined) => {
     if (!file) return;
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 10_000_000)
-      return setProblem(t("Choose a JPEG, PNG or WebP photo smaller than 10 MB."));
+    if (!isPhoto(file)) return setProblem(t("Choose a JPEG, PNG or WebP photo smaller than 15 MB."));
     setBusy(true);
     try {
       const s = await getSupabase();
       const path = `${id}/avatar-${Date.now()}.jpg`;
       const { error: e } = await s.storage
         .from("avatars")
-        .upload(path, await squarePhoto(file), { contentType: "image/jpeg" });
+        .upload(path, await preparePhoto(file, { size: 256, crop: true }), { contentType: "image/jpeg" });
       if (e) throw new Error();
       await save({ avatar_url: s.storage.from("avatars").getPublicUrl(path).data.publicUrl }, t("Photo saved"));
     } catch {
@@ -239,7 +229,7 @@ export function Profile() {
             {t("Choose a photo")}
             <input
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={PHOTO_TYPES}
               className="sr-only"
               disabled={busy}
               onChange={(e) => {

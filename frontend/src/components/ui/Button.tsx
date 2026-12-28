@@ -60,7 +60,7 @@ export function IconButton({ label, className = "", children, type = "button", .
       type={type}
       aria-label={label}
       title={label}
-      className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors hover:bg-ink/10 disabled:opacity-40 ${className}`}
+      className={`grid size-[44px] shrink-0 place-items-center rounded-full transition-colors hover:bg-ink/10 disabled:opacity-40 ${className}`}
       {...rest}
     >
       {children}

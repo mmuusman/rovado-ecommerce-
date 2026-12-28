@@ -61,11 +61,11 @@ const RETURN_STATUS: Record<string, string> = {
 };
 
 export default function Order() {
+  const { data: store } = useStorefront();
   const { ref = "" } = useParams();
   const [params] = useSearchParams();
   const token = useMemo(() => orderToken(ref), [ref]);
   const { status } = useAuth();
-  const { data: store } = useStorefront();
   const key = `order:${ref}`;
   const {
     data: o,
@@ -229,6 +229,9 @@ export default function Order() {
             </dd>
           </div>
         </dl>
+        {store?.order_emails && !o.is_demo && o.email && (
+          <p className="text-sm text-muted">{t("We email updates about this order to {email}.", { email: o.email })}</p>
+        )}
         {status === "guest" && token && (
           <Alert tone="info" title={t("Keep this link to come back to your order")}>
             <p>

@@ -18,19 +18,20 @@ async function audit(page, path, theme) {
 const groups = (list, size) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
 const label = (g) => `${g[0]} to ${g.at(-1)}`;
 for (const theme of ["light", "dark"]) {
+  const phone = theme === "light" ? " @phone" : ""; // phones have their own navigation, so the full audit runs there too
   const inTheme = (page) => page.addInitScript((t) => localStorage.setItem("rovado.theme", t), theme);
-  for (const g of groups(PUBLIC, 7)) test(`axe finds nothing to fix, ${theme}: ${label(g)}`, async ({ page }) => {
+  for (const g of groups(PUBLIC, 7)) test(`axe finds nothing to fix, ${theme}: ${label(g)}${phone}`, async ({ page }) => {
     await inTheme(page);
     const found = [];
     for (const p of g) found.push(...(await audit(page, p, theme)));
     expect(found).toEqual([]);
   });
-  test(`axe finds nothing to fix, ${theme}: a filled cart and checkout`, async ({ page }) => {
+  test(`axe finds nothing to fix, ${theme}: a filled cart and checkout${phone}`, async ({ page }) => {
     await inTheme(page);
     await addToCart(page, "demo-phone-1");
     expect([...(await audit(page, "/cart", theme)), ...(await audit(page, "/checkout", theme))]).toEqual([]);
   });
-  for (const g of groups([...ACCOUNT, ...ADMIN], 6)) test(`axe finds nothing to fix, ${theme}: ${label(g)}`, async ({ page }) => {
+  for (const g of groups([...ACCOUNT, ...ADMIN], 6)) test(`axe finds nothing to fix, ${theme}: ${label(g)}${phone}`, async ({ page }) => {
     await inTheme(page);
     await signIn(page, "admin");
     const found = [];
@@ -54,14 +55,26 @@ async function overflow(page, paths) {
       });
       if (wide) found.push(`${p} at ${width}: ${wide}`);
     }
+    // Text at twice its size, without zooming the page: nothing may scroll sideways or be cut off inside a control.
+    for (const width of [390, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const cut = await page.evaluate(async () => {
+        const root = document.documentElement; root.style.fontSize = "200%"; await new Promise((r) => setTimeout(r, 60));
+        const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; };
+        const out = [...document.querySelectorAll("button, a, label, h1, h2, th")].filter((e) => seen(e) && getComputedStyle(e).overflowX !== "visible" && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).textOverflow !== "ellipsis").map((e) => `cut: ${e.textContent.slice(0, 40)}`);
+        if (root.scrollWidth > root.clientWidth) out.push(`scrolls sideways: ${[...document.querySelectorAll("body *")].filter((e) => { for (let p = e.parentElement; p; p = p.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowX)) return false; return e.getBoundingClientRect().right > root.clientWidth + 1 && ![...e.children].some((c) => c.getBoundingClientRect().right > root.clientWidth + 1); }).slice(0, 2).map((e) => `${e.tagName} "${e.textContent.trim().slice(0, 30)}" ${e.getAttribute("class")}`.slice(0, 130)).join(" | ")}`);
+        root.style.fontSize = ""; return out;
+      });
+      found.push(...cut.map((c) => `${p} at ${width} with double-size text: ${c}`));
+    }
   }
   return found;
 }
-for (const g of groups(PUBLIC, 9)) test(`nothing scrolls sideways from 320 to 1920 pixels: ${label(g)}`, async ({ page }) => {
+for (const g of groups(PUBLIC, 4)) test(`nothing scrolls sideways from 320 to 1920 pixels: ${label(g)}`, async ({ page }) => {
   await addToCart(page, "demo-phone-1");
   expect(await overflow(page, [...g, ...(g[0] === "/" ? ["/checkout"] : [])])).toEqual([]);
 });
-for (const g of groups([...ACCOUNT, ...ADMIN], 6)) test(`nothing scrolls sideways from 320 to 1920 pixels: ${label(g)}`, async ({ page }) => {
+for (const g of groups([...ACCOUNT, ...ADMIN], 4)) test(`nothing scrolls sideways from 320 to 1920 pixels: ${label(g)}`, async ({ page }) => {
   await signIn(page, "admin");
   expect(await overflow(page, g)).toEqual([]);
 });
@@ -86,9 +99,11 @@ test("touch targets are large enough and the bottom bar hides nothing @phone", a
   expect(small).toEqual([]);
 });
 
-test("the shop can be used with a keyboard only", async ({ page }) => {
+test("the shop can be used with a keyboard only", async ({ page, browserName }) => {
   await page.goto("/");
-  await page.keyboard.press("Tab");
+  // Safari's Tab key skips links unless a setting is on. Its Windows engine has no such setting, so there the link is focused directly.
+  if (browserName === "webkit") await page.getByRole("link", { name: "Skip to content" }).focus();
+  else await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.locator("#main")).toBeFocused();
@@ -111,6 +126,38 @@ test("pages respect reduced motion and keep their place on Back", async ({ page 
   expect(await page.evaluate(() => window.scrollY)).toBeLessThan(5);
   await page.goBack();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+});
+
+test("high-contrast mode keeps buttons, choices and focus visible", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await addToCart(page, "demo-phone-1");
+  const flat = [];
+  for (const p of ["/", "/category/laptops", "/product/demo-phone-1", "/cart", "/checkout", "/login"]) {
+    await page.goto(p);
+    await settled(page);
+    flat.push(...(await page.evaluate((path) => [...document.querySelectorAll("button, input:not([type=hidden]), select, textarea, a[class*='bg-']")].filter((e) => {
+      const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+      if (r.width < 2 || r.height < 2 || s.visibility === "hidden" || /checkbox|radio|range/.test(e.type)) return false;
+      const edge = ["Top", "Bottom"].some((k) => parseFloat(s[`border${k}Width`]) > 0 && s[`border${k}Style`] !== "none");
+      return !edge && !e.querySelector("svg, img") && !/underline/.test(s.textDecorationLine);
+    }).map((e) => `${path} ${e.tagName} ${(e.getAttribute("aria-label") ?? e.textContent).trim().slice(0, 40)}`), p)));
+  }
+  expect(flat).toEqual([]);
+  await page.goto("/product/demo-phone-1");
+  const add = page.getByRole("button", { name: "Add to cart" }).first();
+  await add.focus();
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab");
+  expect(await add.evaluate((e) => { const s = getComputedStyle(e); return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) >= 2; })).toBe(true);
+});
+
+test("the shop keeps working when the assistant cannot be downloaded", async ({ page }) => {
+  let refused = 0;
+  await page.route(/\/assets\/Assistant-[\w-]+\.js/, (r) => { refused++; return r.abort(); });
+  await addToCart(page, "demo-phone-1");
+  await expect.poll(() => refused).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Demo Phone 1/);
+  await page.goto("/checkout");
+  await expect(page.getByRole("heading", { name: "Checkout", level: 1 })).toBeVisible();
 });
 
 test("search engines get real pages, one address per page and true error codes", async ({ request }) => {

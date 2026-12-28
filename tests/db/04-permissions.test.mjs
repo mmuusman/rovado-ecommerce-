@@ -84,9 +84,36 @@ describe("staff roles", () => {
     expect(await code(call(user(ADMIN), "admin_update_settings", { p_changes: { require_staff_mfa: true } }))).toBe("MFA_FIRST");
     await call(user(ADMIN, { aal: "aal2" }), "admin_update_settings", { p_changes: { require_staff_mfa: true } });
     expect(await code(call(user(ADMIN), "admin_metrics", {}))).toBe("FORBIDDEN");
-    expect((await call(user(ADMIN), "my_access", {})).mfa_required).toBe(true);
+    expect(await call(user(ADMIN), "my_access", {})).toMatchObject({ mfa_required: true, code_required: false }); // not set up yet: must still reach the set-up page
     expect(await code(call(user(ADMIN, { aal: "aal2" }), "admin_metrics", {}))).toBe("OK");
     await call(user(ADMIN, { aal: "aal2" }), "admin_update_settings", { p_changes: { require_staff_mfa: false } });
+  });
+  it("anyone who turned on two-step verification is held to it, so a stolen password alone opens nothing", async () => {
+    const { order: { ref, id: orderId }, access_token: token } = await order(db, user(CASEY), [{ product_id: 2, qty: 1 }]);
+    const factor = (id, status) => db.q("insert into auth.mfa_factors (user_id, factor_type, status) values ($1, 'totp', $2)", [id, status]);
+    const reads = async (who) => (await Promise.all(["orders", "order_items", "profiles"].map((t) => sql(who, `select 1 from public.${t}`)))).map((r) => r.rows.length > 0);
+    await factor(ADMIN, "unverified"); // setting it up without finishing must not lock anyone out
+    expect(await code(call(user(ADMIN), "admin_metrics", {}))).toBe("OK");
+    await factor(ADMIN, "verified"); await factor(CASEY, "verified");
+    try {
+      for (const id of [ADMIN, CASEY]) {
+        expect(await reads(user(id))).toEqual([false, false, false]);
+        expect(await call(user(id), "my_access", {})).toMatchObject({ permissions: [], mfa_required: true, code_required: true });
+        expect(await reads(user(id, { aal: "aal2" }))).toEqual([true, true, true]);
+        expect((await call(user(id, { aal: "aal2" }), "my_access", {})).mfa_required).toBe(false);
+        // The functions kept for the old site must not be a way round it.
+        expect(await call(user(id), "get_order_details", { p_order_id: orderId })).toBeNull();
+        expect((await call(user(id, { aal: "aal2" }), "get_order_details", { p_order_id: orderId })).id).toBe(orderId);
+      }
+      expect(await code(call(user(ADMIN), "admin_metrics", {}))).toBe("FORBIDDEN");
+      expect(await code(call(user(ADMIN), "update_order_status_admin", { p_order_id: orderId, p_status: "processing" }))).not.toBe("OK");
+      expect(await code(call(user(ADMIN, { aal: "aal2" }), "admin_metrics", {}))).toBe("OK");
+      expect(await code(call(user(CASEY, { aal: "aal2" }), "get_order", { p_ref: ref }))).toBe("OK");
+      expect(await code(call(user(CASEY), "get_order", { p_ref: ref }))).toBe("ORDER_NOT_FOUND");
+      expect(await code(call(user(CASEY), "get_order", { p_ref: ref, p_token: token }))).toBe("OK"); // the private link is its own proof
+      for (const fn of ["export_my_data", "request_account_deletion"]) expect(await code(call(user(CASEY), fn, {}))).toBe("SECOND_STEP_REQUIRED");
+      expect((await sql(user(CASEY), "update public.profiles set full_name='Thief' where id=$1", [CASEY])).rowCount).toBe(0);
+    } finally { await db.q("delete from auth.mfa_factors"); }
   });
 });
 
@@ -142,4 +169,18 @@ describe("personal data", () => {
     expect(await code(call(staleAuth(CASEY), "request_account_deletion", {}))).toBe("REAUTH_REQUIRED");
     expect(await code(call(user(CASEY), "request_account_deletion", {}))).toBe("OK");
   });
+});
+it("lets only catalogue staff manage product photos", async () => {
+  const put = (who, name) => code(as(db.pool, who, (c) => c.query("insert into storage.objects (bucket_id,name) values ('product-photos',$1)", [name])));
+  expect(await put(user(ADMIN), "a.webp")).toBe("OK");
+  for (const who of [anon(), user(CASEY)]) {
+    expect(await put(who, "b.webp")).toBe("42501");
+    expect((await as(db.pool, who, (c) => c.query("select 1 from storage.objects where bucket_id='product-photos'"))).rows).toHaveLength(0);
+  }
+  expect((await as(db.pool, user(CASEY), (c) => c.query("delete from storage.objects where bucket_id='product-photos'"))).rowCount).toBe(0);
+});
+it("asks who someone is once per query, not once per row", async () => {
+  const slow = await db.q(`select tablename || '.' || policyname as rule from pg_policies where schemaname='public'
+    and regexp_replace(concat(qual, ' ', with_check), '\\( SELECT (auth\\.uid|is_admin|has_permission|second_step_done)\\(', '', 'g') ~ '(auth\\.uid|is_admin|has_permission|second_step_done)\\('`);
+  expect(slow).toEqual([]);
 });

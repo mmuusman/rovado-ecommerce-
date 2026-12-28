@@ -142,7 +142,22 @@ The allowed steps are rows in `private.order_transitions`. A diagram cannot show
 
 ## Notifications
 
-No email or SMS provider is connected. Order changes appear on the order page. Supabase sends sign-in mail through its built-in, rate-limited service. The site never says that a message was sent when none was.
+Order changes always appear on the order page. Order emails are built but off, because no provider is connected.
+
+```mermaid
+sequenceDiagram
+  participant O as Order change
+  participant Q as private.order_emails
+  participant S as Server
+  participant P as Email provider
+  O->>Q: trigger adds one message (never for demonstration orders)
+  S->>Q: claim what is due, every 15 seconds
+  S->>P: send, with a key that makes repeats harmless
+  P-->>S: accepted or refused
+  S->>Q: accepted, try later, or failed
+```
+
+A trigger that fails only logs a warning, so a message can never block an order. "Accepted" is not shown as "delivered". Supabase sends sign-in mail through its built-in, rate-limited service. The site never says that a message was sent when none was.
 
 ## Errors, caching, boundaries
 

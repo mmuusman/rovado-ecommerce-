@@ -135,10 +135,15 @@ export default function Home() {
               <li key={c.slug}>
                 <Link
                   to={`/category/${c.slug}`}
-                  className="panel flex items-center gap-4 overflow-hidden pr-4 hover:border-control"
+                  className="panel flex items-center gap-[16px] overflow-hidden pr-[16px] hover:border-control"
                 >
-                  <ProductImage src={pictures.get(c.slug) ?? null} alt="" size={96} className="size-24 p-2" />
-                  <span className="flex-1">
+                  <ProductImage
+                    src={pictures.get(c.slug) ?? null}
+                    alt=""
+                    size={96}
+                    className="size-[96px] shrink-0 p-2"
+                  />
+                  <span className="min-w-0 flex-1 hyphens-auto [overflow-wrap:anywhere]">
                     <span className="block font-display text-lg font-bold">{c.name}</span>
                     <span className="text-sm text-muted">{tn(c.count, "{n} product", "{n} products")}</span>
                   </span>

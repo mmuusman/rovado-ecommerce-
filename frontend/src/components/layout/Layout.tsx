@@ -15,7 +15,8 @@ import { BottomNav } from "./BottomNav";
 import { Footer } from "./Footer";
 import { DemoBanner, Header } from "./Header";
 
-const Assistant = part(() => import("@/components/Assistant"));
+// Shopping never depends on the assistant: if it cannot be downloaded, the page simply does without it.
+const Assistant = part(() => import("@/components/Assistant").catch(() => ({ default: () => null })));
 
 /** New pages start at the top with focus on the content; Back and Forward return to where the shopper was. */
 export function RouteEffects() {

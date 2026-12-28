@@ -47,14 +47,19 @@ Steps: note the time, contain (turn off the switch, promote the previous deploym
 
 ## Backups and recovery
 
-| | Target | Depends on |
-|---|---|---|
-| How much data can be lost | 24 hours with daily backups, minutes with point-in-time recovery | Supabase plan: **owner to confirm** |
-| How long recovery takes | 4 hours | Practice |
+**There is no backup of the live database.** The free plan makes none, and the owner declined one on 28 December 2026. A lost or damaged table could not be restored. A paid Supabase plan would add daily copies.
 
-These are proposals until the owner agrees. Practise a restore every three months.
+If that decision changes, these are proposed targets: lose at most 24 hours of data, recover within 4 hours, practise a restore every three months.
 
-**Tested here:** a copy of a complete shop database was restored into a new server. Every table matched by row count and checksum, and orders, payments and permissions worked. **Not tested:** restoring a backup of the hosted project.
+**Tested here:** a copy of a complete shop database was restored into a new server. Every table matched by row count and checksum, and orders, payments and permissions worked.
+
+## Order emails
+
+The database queues a message when an order changes; the server sends what is due every 15 seconds. Demonstration orders never send any.
+
+- **See what was sent:** the order's page in the staff area. "Handed over" means the email service accepted it, not that it was read.
+- **"Not sent":** the service refused it, or six attempts failed. Correct the cause, then press "Send again".
+- **Nothing goes out:** `/api/ready` must show `emails: true`. Messages older than three days are dropped, so connecting a provider late does not send old news.
 
 ## Changing secrets
 

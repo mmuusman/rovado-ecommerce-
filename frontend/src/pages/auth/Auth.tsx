@@ -285,16 +285,16 @@ export function ForgotPassword() {
 export function ResetPassword() {
   const auth = useAuth();
   const navigate = useNavigate();
-  const [state, setState] = useState<"checking" | "ready" | "invalid">("checking");
+  const [state, setState] = useState<"checking" | "code" | "ready" | "invalid">("checking");
   const { ensureLoaded } = auth;
   useSeo({ title: t("Choose a new password"), noindex: true });
   useEffect(() => {
     ensureLoaded()
-      .then((s) => s.auth.getSession())
-      .then(
-        ({ data }) => setState(data.session ? "ready" : "invalid"),
-        () => setState("invalid"),
-      );
+      .then(async (s) => {
+        if (!(await s.auth.getSession()).data.session) return setState("invalid");
+        setState((await needsMfa(ensureLoaded)) ? "code" : "ready"); // a link in an inbox does not replace the code
+      })
+      .catch(() => setState("invalid"));
   }, [ensureLoaded]);
   const { errors, busy, form } = useForm(
     (v) => ({
@@ -311,6 +311,7 @@ export function ResetPassword() {
     },
   );
   if (state === "checking") return <Loading label={t("Checking your link")} />;
+  if (state === "code") return <MfaStep onDone={async () => setState("ready")} />;
   if (state === "invalid")
     return (
       <EmptyState

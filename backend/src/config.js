@@ -22,6 +22,11 @@ export function loadConfig(env) {
     supabaseServiceKey: keyRole(serviceKey) === "anon" ? null : serviceKey,
     stripeSecretKey: secret("STRIPE_SECRET_KEY"),
     stripeWebhookSecret: secret("STRIPE_WEBHOOK_SECRET"),
+    emailApiKey: secret("EMAIL_API_KEY"),
+    emailApiUrl: (env.EMAIL_API_URL || "https://api.resend.com").replace(/\/$/, ""),
+    emailFrom: env.EMAIL_FROM || null,
+    emailReplyTo: env.EMAIL_REPLY_TO || null,
+    emailTestRecipient: env.EMAIL_TEST_RECIPIENT || null,
     geminiApiKey: secret("GEMINI_API_KEY"),
     geminiModel: env.GEMINI_MODEL || "gemini-3.8-flash",
   };
@@ -37,6 +42,11 @@ export function loadConfig(env) {
     config.stripeSecretKey = null;
   }
   config.paymentsReady = Boolean(config.stripeSecretKey && config.stripeWebhookSecret && config.supabaseUrl && config.supabaseServiceKey);
+  config.emailsReady = Boolean(config.emailApiKey && config.emailFrom && config.supabaseUrl && config.supabaseServiceKey);
+  if (config.emailsReady && config.appEnv !== "production" && !config.emailTestRecipient) {
+    config.problems.push("Order emails are off: outside production they need EMAIL_TEST_RECIPIENT, so a test can never write to a customer.");
+    config.emailsReady = false;
+  }
   config.assistantReady = Boolean(config.geminiApiKey && config.supabaseUrl && config.supabaseAnonKey);
   return config;
 }

@@ -4,7 +4,7 @@
 -- =============================================================================
 create or replace function public.get_storefront() returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('payment_mode', s.payment_mode, 'currency', s.currency, 'guest_checkout', s.guest_checkout_enabled, 'max_qty_per_line', s.max_qty_per_line, 'return_window_days', s.return_window_days,
-    'policies_confirmed', s.policies_confirmed, 'legal_entity_name', s.legal_entity_name, 'postal_address', s.postal_address, 'support_email', s.support_email, 'support_phone', s.support_phone, 'support_hours', s.support_hours,
+    'policies_confirmed', s.policies_confirmed, 'order_emails', s.payment_mode = 'live' and s.order_emails_confirmed, 'legal_entity_name', s.legal_entity_name, 'postal_address', s.postal_address, 'support_email', s.support_email, 'support_phone', s.support_phone, 'support_hours', s.support_hours,
     'payment_methods', (case when s.payment_mode = 'demo' then '["demo"]'::jsonb else '[]' end) || (case when s.payment_mode = 'live' and s.card_enabled then '["card"]'::jsonb else '[]' end) || (case when s.cod_enabled then '["cod"]'::jsonb else '[]' end),
     'countries', coalesce((select jsonb_agg(jsonb_build_object('code', c.code, 'postal_pattern', r.postal_pattern, 'postal_example', r.postal_example, 'postal_required', coalesce(r.postal_required, true), 'region_required', coalesce(r.region_required, false), 'region_label', coalesce(r.region_label, 'State / province / region')) order by c.code)
       from (select distinct unnest(z.countries) code from public.shipping_zones z where z.is_active and exists (select 1 from public.shipping_methods m where m.zone_id = z.id and m.is_active and (s.payment_mode = 'demo' or m.is_verified))) c left join public.country_rules r on r.code = c.code), '[]'),
@@ -84,6 +84,7 @@ end $$;
 create or replace function public.request_account_deletion(p_note text default null) returns void language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Please sign in.' using errcode = '42501'; end if;
+  perform private.require_second_step();
   perform private.require_recent_auth();
   insert into public.account_requests (user_id, note) values (auth.uid(), left(p_note, 1000)) on conflict do nothing;
 end $$;
@@ -91,6 +92,7 @@ end $$;
 create or replace function public.export_my_data() returns jsonb language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'Please sign in.' using errcode = '42501'; end if;
+  perform private.require_second_step();
   return jsonb_build_object('exported_at', now(), 'profile', (select to_jsonb(p) - 'role' from public.profiles p where id = auth.uid()),
     'addresses', (select coalesce(jsonb_agg(to_jsonb(a) - 'user_id'), '[]') from public.addresses a where user_id = auth.uid()), 'orders', (select coalesce(jsonb_agg(private.order_json(o.id, true) order by o.id), '[]') from public.orders o where user_id = auth.uid()),
     'reviews', (select coalesce(jsonb_agg(to_jsonb(r) - 'user_id'), '[]') from public.reviews r where user_id = auth.uid()), 'wishlist', (select coalesce(jsonb_agg(w.product_id), '[]') from public.wishlist w where user_id = auth.uid()),
@@ -105,8 +107,8 @@ end $$;
 
 -- -------------------------------------------------------------------- staff
 create or replace function public.my_access() returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('role', p.role, 'permissions', case when s.require_staff_mfa and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2' then '[]' else coalesce((select jsonb_agg(permission order by permission) from public.role_permissions r where r.role = p.role), '[]') end,
-    'mfa_required', s.require_staff_mfa and p.role <> 'customer' and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2') from public.profiles p, public.store_settings s where p.id = auth.uid();
+  select jsonb_build_object('role', p.role, 'mfa_required', x.wait, 'code_required', not public.second_step_done(), 'permissions', case when x.wait then '[]' else coalesce((select jsonb_agg(permission order by permission) from public.role_permissions r where r.role = p.role), '[]') end)
+  from public.profiles p, public.store_settings s, lateral (select not public.second_step_done() or (s.require_staff_mfa and p.role <> 'customer' and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2') wait) x where p.id = auth.uid();
 $$;
 
 create or replace function public.admin_metrics(p_days int default 30) returns jsonb language plpgsql stable security definer set search_path = '' as $$
@@ -132,6 +134,7 @@ begin
     'next_statuses', (select coalesce(jsonb_agg(t.to_status), '[]') from private.order_transitions t join public.orders o on o.id = p_id and o.status = t.from_status where t.to_status in ('processing','shipped','out_for_delivery','delivered','cancelled')),
     'payments', (select coalesce(jsonb_agg(to_jsonb(p) order by p.id), '[]') from public.payments p where order_id = p_id), 'events', (select coalesce(jsonb_agg(jsonb_build_object('kind', kind, 'outcome', outcome, 'at', received_at) order by id), '[]') from public.payment_events where order_id = p_id),
     'internal_notes', (select coalesce(jsonb_agg(jsonb_build_object('body', n.body, 'author', coalesce(p.full_name, p.email), 'at', n.created_at) order by n.id desc), '[]') from public.order_notes n left join public.profiles p on p.id = n.author_id where n.order_id = p_id),
+    'emails', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'status', status, 'at', updated_at) order by id), '[]') from private.order_emails where order_id = p_id),
     'alerts', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'kind', kind, 'detail', detail, 'resolved_at', resolved_at) order by id desc), '[]') from public.order_alerts where order_id = p_id));
 end $$;
 
@@ -269,13 +272,13 @@ declare v_bad text; s public.store_settings;
 begin
   perform private.require_permission('settings.manage'); perform private.require_recent_auth();
   select string_agg(k, ', ') into v_bad from jsonb_object_keys(p_changes) k where k not in ('payment_mode','cod_enabled','card_enabled','guest_checkout_enabled','reservation_minutes','return_window_days','max_qty_per_line','legal_entity_name','postal_address','support_email','support_phone','support_hours',
-    'tax_configuration_confirmed','policies_confirmed','payment_webhook_confirmed','catalog_confirmed','require_staff_mfa');
+    'tax_configuration_confirmed','policies_confirmed','payment_webhook_confirmed','order_emails_confirmed','catalog_confirmed','require_staff_mfa');
   if v_bad is not null then perform private.fail('SETTINGS_INVALID', 'Unknown settings: ' || v_bad); end if;
   if (p_changes->>'require_staff_mfa')::boolean and coalesce(auth.jwt()->>'aal', 'aal1') <> 'aal2' then perform private.fail('MFA_FIRST', 'Turn on two-step verification for your own account and sign in with it first, or you would lock yourself out.'); end if;
   select * into s from public.store_settings for update;
   s := jsonb_populate_record(s, p_changes); s.updated_at := now();
-  update public.store_settings set (payment_mode, cod_enabled, card_enabled, guest_checkout_enabled, reservation_minutes, return_window_days, max_qty_per_line, legal_entity_name, postal_address, support_email, support_phone, support_hours, tax_configuration_confirmed, policies_confirmed, payment_webhook_confirmed, catalog_confirmed, require_staff_mfa, updated_at)
-    = (s.payment_mode, s.cod_enabled, s.card_enabled, s.guest_checkout_enabled, s.reservation_minutes, s.return_window_days, s.max_qty_per_line, s.legal_entity_name, s.postal_address, s.support_email, s.support_phone, s.support_hours, s.tax_configuration_confirmed, s.policies_confirmed, s.payment_webhook_confirmed, s.catalog_confirmed, s.require_staff_mfa, s.updated_at)
+  update public.store_settings set (payment_mode, cod_enabled, card_enabled, guest_checkout_enabled, reservation_minutes, return_window_days, max_qty_per_line, legal_entity_name, postal_address, support_email, support_phone, support_hours, tax_configuration_confirmed, policies_confirmed, payment_webhook_confirmed, order_emails_confirmed, catalog_confirmed, require_staff_mfa, updated_at)
+    = (s.payment_mode, s.cod_enabled, s.card_enabled, s.guest_checkout_enabled, s.reservation_minutes, s.return_window_days, s.max_qty_per_line, s.legal_entity_name, s.postal_address, s.support_email, s.support_phone, s.support_hours, s.tax_configuration_confirmed, s.policies_confirmed, s.payment_webhook_confirmed, s.order_emails_confirmed, s.catalog_confirmed, s.require_staff_mfa, s.updated_at)
     where store_settings.id;  -- the hosted API refuses any UPDATE or DELETE without WHERE
   if s.payment_mode = 'live' and private.go_live_blockers() <> '[]' then perform private.fail('NOT_READY', 'The store is not ready to take real orders yet.', private.go_live_blockers()); end if;
   perform private.audit('settings.updated', 'store_settings', 'store', p_changes);

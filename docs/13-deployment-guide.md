@@ -22,23 +22,13 @@ The build reads the catalogue from Supabase and **fails if it cannot**, so an em
 
 ## Release order
 
-### 1. Back up
+### 1. Backup: declined
 
-The project is on Supabase's free plan, which has **no automatic backups**. Make one:
-
-```bash
-npm --prefix tests run backup
-```
-
-It asks for the connection string and password, reads the database without writing to it, and saves the structure and data to `rovado-backups` in your user folder. Then it restores the copy into a temporary local database, compares every row and rehearses migration 1 and its undo. Trust it only if it ends with `BACKUP VERIFIED`. The folder holds customer details and password hashes: keep it private.
-
-It leaves out sessions and one-time codes, so people sign in again after a restore. To restore into a **new, empty** project: run `schema.sql` there, then `npm --prefix tests run backup:restore -- <folder>`. Restoring into a hosted project has not been tried yet; do it on staging first.
-
-The tool is for this first backup: it recognises only the structure that is live today, so it stops working once migration 1 is applied. After that, use a paid plan's daily backups or `pg_dump`.
+The project is on Supabase's free plan, which has **no automatic backups**, and the owner decided on 28 December 2026 not to make one. What protects the data instead: every migration only adds or relabels, originals of relabelled values are kept in the `private` schema, migration 1 cancels itself if a value changes, and each step has a tested undo. None of that helps against damage from outside these files. If the owner changes their mind, `npm --prefix tests run backup` makes and checks a copy; it works only until migration 1 is applied.
 
 ### 2. Close the security holes first
 
-Read [the review](18-security-migration-review.md) first: it is a NO-GO until a backup is verified. **Do this before pushing the branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
+Read [the review](18-security-migration-review.md) first. It needs the owner's approval. **Do this before pushing the branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
 
 ```bash
 supabase migration repair --status applied 20260923000000
@@ -50,13 +40,14 @@ Checked read-only against the live data on 28 December 2026: no negative stock, 
 
 ### 3. Staging
 
-1. Create a Supabase branch, apply all migrations, deploy a Vercel preview against it.
-2. Try the storage rules for profile pictures there first. They could only be tested locally with a simplified storage table.
+1. `rovado-staging` has all seven migrations. Check it with `npm --prefix tests run staging:guest`, then deploy a Vercel preview against it.
+2. Upload a profile picture and a product photo there as a signed-in person (`npm --prefix tests run staging:signin` covers the first). Visitors are already refused.
+   For order emails, set `EMAIL_TEST_RECIPIENT`: outside production every message goes to that address, never to a customer.
 3. Run through [the checklist](15-release-checklist.md), including a real phone.
 
 ### 4. Production
 
-1. Apply migrations 2, 3 and 4.
+1. Apply migrations 2 to 7, in order. They were applied to staging on 28 December 2026 without problems.
 2. Deploy the site from the approved pull request.
 3. Smoke test: home, a category, a product, search, an unknown address (must be 404), sign-in, a demonstration order, cancelling it, `/sitemap.xml`, the admin overview.
 4. Rebuild the site after publishing or renaming products. A Supabase webhook to a Vercel deploy hook can do this.
@@ -71,7 +62,7 @@ Run `supabase/post-release/20261228_remove_legacy_checkout.sql`.
 |---|---|
 | Site is broken | Vercel → Deployments → previous one → Promote. The old site works with the new database (tested) |
 | Database functions are wrong | Run `supabase/rollback` scripts, newest first. New orders and payments are kept |
-| Data is damaged | Restore the backup into a **new** project, compare, then switch. Do not overwrite the damaged one |
+| Data is damaged | **There is no backup to restore.** Stop writes (Supabase → pause, or switch off checkout), keep the damaged database as it is, and use the originals in the `private` schema and Stripe's own records |
 | Payments misbehave | Admin → Store settings → turn off card payment. No deployment needed |
 
 Risky features have switches in store settings: card payment, cash on delivery, guest checkout, live mode. The assistant is off without its key.

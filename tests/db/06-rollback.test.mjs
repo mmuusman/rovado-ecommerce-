@@ -14,8 +14,12 @@ it("rolls back with new-style orders present, keeping data and the old checkout 
   const { order: a } = await order(db, user(CASEY), [{ product_id: 1, qty: 1 }], { method: "card" });
   const { order: b } = await order(db, user(CASEY), [{ product_id: 2, qty: 1 }], { method: "card" });
   await webhook(db, "payment_succeeded", a.ref, a.total);
+  const shared = async (from) => (await from.q("select md5(string_agg(pg_get_functiondef(p.oid), '' order by proname)) sum from pg_proc p where proname in ('is_admin','get_order_details','update_order_status_admin')"))[0].sum;
+  const lockdownOnly = await freshDb("tpl_lockdown"), before = await shared(lockdownOnly); await lockdownOnly.close();
+  expect(await shared(db)).not.toBe(before);
   const dir = path.resolve(import.meta.dirname, "../../supabase/rollback");
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".sql")).sort().reverse()) await db.q(fs.readFileSync(path.join(dir, f), "utf8"));
+  expect(await shared(db), "the functions the old site uses are as they were").toBe(before);
   expect((await db.q("select payment_status from public.orders where id=1"))[0].payment_status).toBe("paid");
   expect((await db.q("select count(*)::int n from public.orders"))[0].n).toBe(4);
   expect((await db.q("select status from public.orders where id=$1", [b.id]))[0].status).toBe("pending");

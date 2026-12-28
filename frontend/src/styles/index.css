@@ -76,6 +76,9 @@
   .on-dark:focus-visible {
     outline-color: white;
   }
+  fieldset {
+    min-width: 0; /* browsers otherwise refuse to make it narrower than its content */
+  }
   dialog {
     color: inherit;
   }
@@ -138,6 +141,22 @@ dialog[open] {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+/* High-contrast mode replaces background colours, so controls and the current choice need outlines instead. */
+@media (forced-colors: active) {
+  button,
+  input,
+  select,
+  textarea,
+  a.rounded-control,
+  a.rounded-full {
+    border: 1px solid;
+  }
+  [aria-current="page"],
+  [aria-pressed="true"],
+  [aria-selected="true"] {
+    border: 2px solid Highlight;
   }
 }
 /* The phone purchase bar is on screen, so notifications sit above it. */

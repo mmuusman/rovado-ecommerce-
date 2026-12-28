@@ -38,11 +38,12 @@ INP can only be measured with real visitors.
 - Public pages arrive as finished HTML, with their data inside.
 - Each page loads its own code. The sign-in library loads only for people with a session; the assistant only when opened.
 - One font file, allowed to be skipped on a slow first visit, so text never jumps.
+- Row rules are evaluated once per query, not once per row. With 20,000 orders on a local copy, a customer's order list went from 1,563 to 3 ms, and counting open orders as staff from 320 to 6 ms.
 - Images have reserved space. The main picture loads first, the rest when needed.
 - No third-party scripts.
 - The database sends one page of results at a time.
 
 ## Next
 
-1. Host product photos in Supabase Storage and serve sized versions.
+1. Upload licensed product photos in the staff area. They are shrunk to 1200 px and served from Supabase Storage.
 2. Turn on Vercel Speed Insights or use Search Console for real figures.

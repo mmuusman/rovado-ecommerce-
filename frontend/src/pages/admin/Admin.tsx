@@ -9,6 +9,7 @@ import {
   RotateCcw,
   ScrollText,
   Settings as Cog,
+  ShieldCheck,
   Store,
   Truck,
   Users,
@@ -19,9 +20,9 @@ import { Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom"
 import { ReauthProvider } from "@/components/Reauth";
 import { DemoBanner, Logo } from "@/components/layout/Header";
 import { RouteEffects } from "@/components/layout/Layout";
-import { IconButton } from "@/components/ui/Button";
+import { ButtonLink, IconButton } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
-import { Loading } from "@/components/ui/Feedback";
+import { EmptyState, Loading } from "@/components/ui/Feedback";
 import { t } from "@/lib/i18n";
 import { part } from "@/lib/part";
 import type { Permission } from "@/lib/types";
@@ -68,7 +69,20 @@ export default function Admin() {
         <Forbidden />
       </main>
     );
-  if (access?.mfa_required) return <Navigate to={`/login?mfa=1&next=${encodeURIComponent(pathname)}`} replace />;
+  if (access?.code_required) return <Navigate to={`/login?mfa=1&next=${encodeURIComponent(pathname)}`} replace />;
+  if (access?.mfa_required)
+    return (
+      <main className="page py-10">
+        <EmptyState
+          level="h1"
+          icon={ShieldCheck}
+          title={t("Turn on two-step verification first")}
+          action={<ButtonLink to="/account/security">{t("Set it up")}</ButtonLink>}
+        >
+          {t("This store asks all staff for a code from an authenticator app before they can open the staff area.")}
+        </EmptyState>
+      </main>
+    );
   const allowed = PAGES.filter(([, , , need]) => can(need));
   const links = (
     <ul className="space-y-0.5">

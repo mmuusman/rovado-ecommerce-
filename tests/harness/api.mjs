@@ -8,6 +8,13 @@ import pg from "pg";
 const SECRET = "local-test-secret";
 const b64 = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
 export const sign = (claims) => { const h = `${b64({ alg: "HS256", typ: "JWT" })}.${b64(claims)}`; return `${h}.${crypto.createHmac("sha256", SECRET).update(h).digest("base64url")}`; };
+/** The code an authenticator app shows for this key (RFC 6238). */
+export const totp = (secret, at = Date.now()) => {
+  const bits = [...secret].map((c) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567".indexOf(c).toString(2).padStart(5, "0")).join("");
+  const time = Buffer.alloc(8); time.writeBigUInt64BE(BigInt(Math.floor(at / 30_000)));
+  const h = crypto.createHmac("sha1", Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(time).digest();
+  return String((h.readUInt32BE(h[19] & 15) & 0x7fffffff) % 1e6).padStart(6, "0");
+};
 const verify = (t) => {
   const [h, p, s] = (t ?? "").split(".");
   if (!s || crypto.createHmac("sha256", SECRET).update(`${h}.${p}`).digest("base64url") !== s) return null;
@@ -38,18 +45,31 @@ function where(params, vals) {
   return parts.length ? ` where ${parts.join(" and ")}` : "";
 }
 
+/** The file inside a browser's upload, which arrives as a form with several parts. */
+function uploaded(raw, header) {
+  const edge = /multipart\/form-data;.*boundary=(.+)$/i.exec(header ?? "")?.[1]; if (!edge) return { type: header, file: raw };
+  for (let at = raw.indexOf(`--${edge}`); at >= 0; ) {
+    const start = raw.indexOf("\r\n\r\n", at) + 4; const next = raw.indexOf(`\r\n--${edge}`, start); if (start < 4 || next < 0) break;
+    const type = /Content-Type: (\S+)/i.exec(raw.subarray(at, start).toString("latin1"))?.[1]; if (type) return { type, file: raw.subarray(start, next) };
+    at = next + 2;
+  }
+  return { type: header, file: raw };
+}
+
 export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
   const pool = new pg.Pool({ connectionString: dbUrl, max: 20 });
   pool.on("error", () => {});
   const types = { getTypeParser: (oid, f) => ([20, 1700].includes(oid) ? (v) => Number(v) : oid === 1082 || oid === 1114 || oid === 1184 ? (v) => v.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00") : pg.types.getTypeParser(oid, f)) };
   const refresh = new Map(); const mail = []; const uploads = new Map(); const faults = { failNext: null };
 
-  const session = async (u, method = "password") => {
+  const session = async (u, method = "password", kept = null) => {
     const now = Math.floor(Date.now() / 1000);
-    const token = sign({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, aal: "aal1", amr: [{ method, timestamp: now }], exp: now + 3600, session_id: crypto.randomUUID() });
-    const rt = crypto.randomBytes(12).toString("hex"); refresh.set(rt, u.id);
-    return { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: rt, user: publicUser(u) };
+    const level = kept ?? { aal: method === "totp" ? "aal2" : "aal1", amr: [{ method, timestamp: now }] };
+    const token = sign({ sub: u.id, role: "authenticated", aud: "authenticated", email: u.email, ...level, exp: now + 3600, session_id: crypto.randomUUID() });
+    const rt = crypto.randomBytes(12).toString("hex"); refresh.set(rt, { id: u.id, level });
+    return { access_token: token, token_type: "bearer", expires_in: 3600, expires_at: now + 3600, refresh_token: rt, user: { ...publicUser(u), factors: await factorsOf(u.id) } };
   };
+  const factorsOf = async (id) => (await pool.query("select id, friendly_name, factor_type::text, status::text, created_at, updated_at from auth.mfa_factors where user_id=$1 order by created_at", [id])).rows;
   const publicUser = (u) => ({ id: u.id, aud: "authenticated", role: "authenticated", email: u.email, email_confirmed_at: u.email_confirmed_at, user_metadata: u.raw_user_meta_data ?? {}, app_metadata: { provider: "email" }, identities: [], factors: [], created_at: u.created_at });
   const authError = (status, error_code, msg) => Object.assign(new Error(msg), { status, body: { code: status, error_code, msg } });
 
@@ -61,7 +81,7 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
       if (!u.email_confirmed_at) throw authError(400, "email_not_confirmed", "Email not confirmed");
       return session(u);
     }
-    if (path === "/token") { const id = refresh.get(body.refresh_token); const [u] = id ? await q("select * from auth.users where id=$1", [id]) : []; if (!u) throw authError(400, "refresh_token_not_found", "Invalid Refresh Token"); return session(u, "token_refresh"); }
+    if (path === "/token") { const known = refresh.get(body.refresh_token); const [u] = known ? await q("select * from auth.users where id=$1", [known.id]) : []; if (!u) throw authError(400, "refresh_token_not_found", "Invalid Refresh Token"); return session(u, "token_refresh", known.level); }
     if (path === "/signup") {
       if ((body.password ?? "").length < 8) throw authError(422, "weak_password", "Password should be at least 8 characters.");
       if ((await q("select 1 from auth.users where email=lower($1)", [body.email])).length) return { user: publicUser({ id: crypto.randomUUID(), email: body.email }) }; // same shape as success: no account enumeration
@@ -72,8 +92,27 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
     if (path === "/recover") { const [u] = await q("select * from auth.users where email=lower($1)", [body.email]); if (u) { const s = await session(u, "recovery"); mail.push({ to: u.email, link: `${url.searchParams.get("redirect_to")}#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&expires_at=${s.expires_at}&token_type=bearer&type=recovery` }); } return {}; }
     if (path === "/logout") return {};
     if (!claims?.sub) throw authError(401, "no_authorization", "This endpoint requires a valid Bearer token");
-    if (path === "/user" && req.method === "PUT") { if (body.password) { if (body.password.length < 8) throw authError(422, "weak_password", "Password should be at least 8 characters."); await q("update auth.users set encrypted_password=extensions.crypt($2, extensions.gen_salt('bf',4)) where id=$1", [claims.sub, body.password]); } }
-    if (path === "/user") { const [u] = await q("select * from auth.users where id=$1", [claims.sub]); return publicUser(u); }
+    const needsCode = claims.aal !== "aal2" && (await factorsOf(claims.sub)).some((f) => f.status === "verified");
+    const tooLow = (what) => authError(403, "insufficient_aal", `AAL2 session is required to ${what}`);
+    if (path === "/factors" && req.method === "POST") {
+      if (needsCode) throw tooLow("enroll a new factor");
+      const secret = [...crypto.randomBytes(32)].map((b) => "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"[b % 32]).join("");
+      const [f] = await q("insert into auth.mfa_factors (user_id, friendly_name, factor_type, secret) values ($1, $2, 'totp', $3) returning id", [claims.sub, body.friendly_name, secret]);
+      return { id: f.id, type: "totp", friendly_name: body.friendly_name, totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180"/>', secret, uri: `otpauth://totp/local?secret=${secret}` } };
+    }
+    const [, factorId, action] = /^\/factors\/([\w-]+)(?:\/(challenge|verify))?$/.exec(path) ?? [];
+    if (factorId) {
+      const [f] = await q("select * from auth.mfa_factors where id=$1 and user_id=$2", [factorId, claims.sub]); if (!f) throw authError(404, "mfa_factor_not_found", "Factor not found");
+      if (action === "challenge") return { id: crypto.randomUUID(), type: "totp", expires_at: Math.floor(Date.now() / 1000) + 300 };
+      if (action === "verify") {
+        if (![0, 1].some((back) => totp(f.secret, Date.now() - back * 30_000) === body.code)) throw authError(422, "mfa_verification_failed", "Invalid TOTP code entered");
+        await q("update auth.mfa_factors set status='verified', updated_at=now() where id=$1", [f.id]);
+        const [u] = await q("select * from auth.users where id=$1", [claims.sub]); return session(u, "totp");
+      }
+      if (req.method === "DELETE") { if (f.status === "verified" && claims.aal !== "aal2") throw tooLow("unenroll a verified factor"); await q("delete from auth.mfa_factors where id=$1", [f.id]); return { id: f.id }; }
+    }
+    if (path === "/user" && req.method === "PUT") { if (body.password) { if (needsCode) throw tooLow("update email or password when MFA is enabled."); if (body.password.length < 8) throw authError(422, "weak_password", "Password should be at least 8 characters."); await q("update auth.users set encrypted_password=extensions.crypt($2, extensions.gen_salt('bf',4)) where id=$1", [claims.sub, body.password]); } }
+    if (path === "/user") { const [u] = await q("select * from auth.users where id=$1", [claims.sub]); return { ...publicUser(u), factors: await factorsOf(u.id) }; }
     throw authError(501, "not_implemented", `Not available in the local test stack: ${path}`);
   }
 
@@ -146,14 +185,14 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
         catch (e) { await c.query("rollback"); throw e; } finally { c.release(); } }
       if (url.pathname.startsWith("/storage/v1/object/")) { const key = decodeURIComponent(url.pathname.split("/object/")[1]); 
         // The database decides who may write where, exactly as Supabase Storage asks it to.
-        const type = /Content-Type: (image\/[\w.+-]+)/i.exec(raw.subarray(0, 4096).toString("latin1"))?.[1] ?? req.headers["content-type"]; const [bucket, ...rest] = key.split("/");
+        const { type, file } = uploaded(raw, req.headers["content-type"]); const [bucket, ...rest] = key.split("/");
         const { rows: [b] } = await pool.query("select allowed_mime_types t, file_size_limit l from storage.buckets where id=$1", [bucket]);
         if (b?.t && !b.t.includes(type)) return send(415, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` });
-        if (b?.l && raw.length > Number(b.l) + 4096) return send(413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+        if (b?.l && file.length > Number(b.l)) return send(413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
         const c = await pool.connect();
         try { await c.query("begin"); await c.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify(claims)]); await c.query(`set local role ${ident(claims.role)}`); await c.query("insert into storage.objects (bucket_id,name,owner) values ($1,$2,$3)", [bucket, rest.join("/"), claims.sub ?? null]); await c.query("commit"); }
         catch (e) { await c.query("rollback"); throw e; } finally { c.release(); }
-        uploads.set(key, { raw, type }); return send(200, { Key: key }); }
+        uploads.set(key, { raw: file, type }); return send(200, { Key: key }); }
       const body = raw.length ? JSON.parse(raw) : undefined;
       if (url.pathname.startsWith("/auth/v1/")) return send(200, await auth(req, url, body, claims));
       if (url.pathname.startsWith("/rest/v1/")) { const { out, headers } = await rest(req, url, body, claims); return send(out === undefined ? 204 : 200, out ?? (url.pathname.includes("/rpc/") ? null : undefined), headers); }

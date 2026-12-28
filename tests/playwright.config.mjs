@@ -20,8 +20,8 @@ export default defineConfig({
     // The complete purchase again on a phone, with touch and a phone-sized screen.
     { name: "phone", use: { ...devices["Pixel 7"], channel }, grep: /@phone/ },
     ...(process.env.ALL_BROWSERS ? [
-      { name: "firefox", use: { ...devices["Desktop Firefox"], ...engine(process.env.PW_FIREFOX_PATH) }, ...scope },
-      { name: "safari-engine", use: { ...devices["iPhone 14"], ...engine(process.env.PW_WEBKIT_PATH) }, ...scope },
+      { name: "firefox", timeout: 150_000, use: { ...devices["Desktop Firefox"], ...engine(process.env.PW_FIREFOX_PATH) }, ...scope },
+      { name: "safari-engine", timeout: 150_000, use: { ...devices["iPhone 14"], ...engine(process.env.PW_WEBKIT_PATH) }, ...scope },
     ] : []),
   ],
 });

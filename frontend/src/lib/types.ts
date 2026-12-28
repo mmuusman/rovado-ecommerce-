@@ -64,6 +64,7 @@ export interface Storefront {
   max_qty_per_line: number;
   return_window_days: number | null;
   policies_confirmed: boolean;
+  order_emails: boolean;
   legal_entity_name: string | null;
   postal_address: string | null;
   support_email: string | null;
@@ -180,6 +181,7 @@ export interface AdminOrder extends Order {
   }[];
   events: { kind: string; outcome: string; at: string }[];
   internal_notes: { body: string; author: string | null; at: string }[];
+  emails: { id: number; kind: string; status: "queued" | "sending" | "accepted" | "failed" | "expired"; at: string }[];
   alerts: { id: number; kind: string; detail: string | null; resolved_at: string | null }[];
 }
 export type Permission =
@@ -200,5 +202,8 @@ export type Permission =
 export interface Access {
   role: string;
   permissions: Permission[];
+  /** Two-step verification is needed before anything else. */
   mfa_required: boolean;
+  /** It is set up, so the next step is the code. Otherwise it still has to be turned on. */
+  code_required: boolean;
 }

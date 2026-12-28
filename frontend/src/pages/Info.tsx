@@ -307,6 +307,7 @@ export function PrivacyPolicy() {
         <li>Supabase stores our database and accounts.</li>
         <li>Vercel delivers the website.</li>
         <li>Stripe handles card payments, when card payment is on.</li>
+        <li>Resend delivers our order emails, when they are on.</li>
         <li>
           Google processes questions you type to the shopping assistant, when it is on. Do not include personal details.
         </li>
@@ -412,7 +413,7 @@ export function Cookies() {
         Your current choice:{" "}
         <strong>{choice === "granted" ? "allowed" : choice === "denied" ? "not allowed" : "not made yet"}</strong>.
       </p>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button variant="secondary" disabled={choice === "denied"} onClick={() => setConsent("denied")}>
           Do not allow
         </Button>

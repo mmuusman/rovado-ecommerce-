@@ -30,6 +30,15 @@ export const getSupabase = onceUnlessFailed<SupabaseClient>(async () => {
   return createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { storageKey: SESSION_KEY, detectSessionInUrl: true } });
 });
 
+/** Checks a password without touching the current session, which may already have passed two-step verification. */
+export async function checkPassword(email: string, password: string) {
+  const { createClient } = await import("@supabase/supabase-js");
+  const aside = createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "password-check" },
+  });
+  return (await aside.auth.signInWithPassword({ email, password })).error;
+}
+
 /** Unwraps an SDK result, turning failures into errors that are safe to show. */
 export async function unwrap<T>(result: PromiseLike<{ data: T; error: unknown }>): Promise<NonNullable<T>> {
   const { data, error } = await result;

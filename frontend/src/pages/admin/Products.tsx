@@ -12,6 +12,7 @@ import { invalidate, useQuery } from "@/lib/query";
 import { useSeo } from "@/lib/seo";
 import { getSupabase, unwrap } from "@/lib/supabase";
 import { useAuth } from "@/state/auth";
+import { ProductPhotos } from "./ProductPhotos";
 import { isImageUrl, likeTerm, numberOr, orNull, PAGE, Pager, Result, useAct, useList } from "./kit";
 
 interface Row {
@@ -89,7 +90,7 @@ export function AdminProducts() {
         className="flex flex-wrap items-end gap-3"
       >
         <Field
-          className="min-w-60 flex-1"
+          className="min-w-[min(15rem,100%)] flex-1"
           label={t("Name, brand or product code")}
           name="q"
           type="search"
@@ -424,22 +425,7 @@ export function ProductEditor() {
             <Field key={k} label={t(l)} name={k} optional maxLength={200} defaultValue={val(k)} />
           ))}
         </section>
-        <section aria-label={t("Photos")} className="panel space-y-4 p-5">
-          <Field
-            label={t("Main photo address")}
-            name="image"
-            defaultValue={val("image")}
-            hint={t("Use only photos you have the right to use.")}
-          />
-          <TextareaField
-            label={t("More photo addresses")}
-            name="images"
-            rows={3}
-            optional
-            hint={t("One per line.")}
-            defaultValue={(Array.isArray(p.images) ? (p.images as string[]) : []).join("\n")}
-          />
-        </section>
+        <ProductPhotos main={val("image")} more={Array.isArray(p.images) ? (p.images as string[]) : []} />
         <section aria-label={t("Home page")} className="panel flex flex-wrap gap-x-8 p-5">
           <Checkbox label={t("Featured")} name="is_featured" defaultChecked={Boolean(p.is_featured)} />
           <Checkbox label={t("New arrival")} name="is_new" defaultChecked={Boolean(p.is_new)} />
