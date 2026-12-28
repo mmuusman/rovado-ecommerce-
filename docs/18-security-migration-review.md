@@ -71,10 +71,22 @@ The local copy has the same structure as live: tables, functions, policies, perm
 | GIF, HEIC and other picture types are refused | Customers |
 | A cart holding a product that no longer exists is refused instead of sold at the browser's price | Customers |
 
+## Staging rehearsal: in progress
+
+A second hosted project, `rovado-staging`, was created on 28 December 2026 with invented data only (29 accounts without passwords, 40 orders, 49 items, 18 products).
+
+| Check on the hosted project | Result |
+|---|---|
+| Structure, permissions and policies compared with live | Identical (`cf5f3ba79270daedcd7374c21e144346`) |
+| 10 attacks before the migration, run in the database as visitor or customer | All succeed, as on live |
+| Visitor through the real web API, before the migration | Can open someone's order, read a reviewer's email and list picture folders |
+| Supabase's migration tool with a small migration that fails at the end | Nothing left behind; `set local` and temporary tables work as this file needs |
+| **This migration, its planned-failure run and its undo** | **Not run yet.** Supabase asks the owner to confirm statements that drop things; both requests expired unanswered |
+
 ## Not proven yet
 
 1. **Real Supabase Storage and sign-in.** They are simplified locally. Live's settings allow `postgres` to manage policies on `storage.objects`, and seven such policies exist, but this migration has not been run there.
-2. **That the tool used to apply it runs the file as one transaction.** The safeguards depend on it. On staging, a deliberately failing version must leave nothing behind before the real one is used.
+2. **This file on a hosted project.** The tool was shown to be all-or-nothing with a small migration, not yet with this one.
 3. **A backup of the real data.** The tool is tested on copies, not yet on the live project.
 
 ## Applying it, once approved
