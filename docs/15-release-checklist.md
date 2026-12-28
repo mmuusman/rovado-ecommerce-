@@ -1,6 +1,6 @@
 # 15. Release checklist and readiness
 
-**ROVADO is not production-ready.** The code is written and tested on one machine. Its database has been on staging, the site has not, and several facts and accounts that only the owner has are missing.
+**ROVADO is not production-ready.** The code is written, and tested on one computer and on GitHub. The database and a preview of the site are on staging, but nobody has tried that preview by hand, and several facts and accounts that only the owner has are missing.
 
 ## Readiness matrix
 
@@ -9,9 +9,9 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 | Area | Implemented | Tested | Security checked | Staging | Approved | Deployed | Verified live |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Security lockdown (migration 1) | ✅ | ✅ attacks refused, old site works | ✅ | ✅ applied, undone, re-applied, twice; 🟡 sign-in check left | ✅ 28 December 2026 | ✅ 28 December 2026 | ✅ reads and refusals; 🟡 not yet by a signed-in person |
-| Catalogue, search, product pages | ✅ | ✅ | ✅ | 🟡 database, not the site | ⬜ | ⬜ | ⬜ |
-| Cart, wishlist, compare | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
-| Checkout and orders, demonstration | ✅ | ✅ | ✅ | 🟡 database, not the site | ⬜ | ⬜ | ⬜ |
+| Catalogue, search, product pages | ✅ | ✅ | ✅ | 🟡 database, and the preview's build run locally | ⬜ | ⬜ | ⬜ |
+| Cart, wishlist, compare | ✅ | ✅ | ✅ | 🟡 the preview's build run locally | ⬜ | ⬜ | ⬜ |
+| Checkout and orders, demonstration | ✅ | ✅ | ✅ | 🟡 database, and the preview's build run locally | ⬜ | ⬜ | ⬜ |
 | Cash on delivery | ✅ | ✅ | ✅ | 🟡 database, not the site | ⬜ | ⬜ | ⬜ |
 | Card payment and refunds | ✅ | 🟡 stand-in, not Stripe | 🟡 | ⬜ | ⬜ | ⬜ | ⬜ |
 | Accounts and recovery | ✅ | 🟡 stand-in for sign-in service | 🟡 email not verified | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -40,8 +40,9 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 - [ ] Delete the demonstration login that was published in the old site (`demo.customer@…`), if it still exists.
 
 ### Before the new site goes live, still in demonstration mode
-- [ ] A preview of the site on the staging database (the database is ready), and the checks below
-- [ ] Vercel: confirm the root folder and set the four public values
+- [x] A preview of the site on the staging database: built and deployed 28 December 2026
+- [ ] Open that preview while signed in to Vercel, and do the checks below
+- [ ] Vercel: check that Production's `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are the live project's. The folder and commands work, as the preview shows
 
 ### Before taking real orders
 - [ ] Legal name, address, support email and hours

@@ -32,6 +32,7 @@
 
 ## Not verified
 
+- The hosted preview by hand. It is deployed, but Vercel shows it only to people signed in to the project. The same build was tested locally against hosted staging
 - Real Supabase sign-in, uploads by a signed-in person, and email; real Stripe; real Gemini. The rest of the database and its web API has been tested on the hosted staging project
 - Safari itself. Its engine is tested on Windows, which is close but not the same browser. There, Tab skips links, so reaching links by keyboard in Safari still needs checking on a Mac
 - Real phones and screen readers

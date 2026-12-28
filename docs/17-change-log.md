@@ -20,6 +20,7 @@
 - Product photo upload: shrunk in the browser, hosted by the store
 - Admin: overview, orders, products, returns, support, reviews, customers and staff, offers, delivery and tax, settings, activity log
 - Information pages, 404 and recovery pages
+- Private Vercel previews of this branch, on the staging database
 - 356 automated tests, CI, documentation. The browser tests also pass in Edge, Firefox and Safari's engine
 - Staging project, with a visitor check and a sign-in and storage check for it
 - Full undo for the security migration, and an optional backup tool

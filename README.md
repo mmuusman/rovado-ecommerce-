@@ -2,7 +2,7 @@
 
 An electronics shop: storefront, staff area, and a small payment server. React, TypeScript, Supabase, Express, Stripe.
 
-> **Status:** demonstration store. No real orders or payments. See [what is left before release](docs/15-release-checklist.md).
+> **Status:** demonstration store, not released. No real orders or payments. Picking this up again? Start with [the handoff](docs/19-final-handoff.md). See also [what is left before release](docs/15-release-checklist.md).
 
 ## Run it
 
@@ -37,7 +37,7 @@ To use a real Supabase project, copy `frontend/.env.example` to `frontend/.env.l
 | `backend/` | Payments, order emails and assistant. Optional: the shop works without it |
 | `supabase/` | Database: migrations, rollback, and a script to run after release |
 | `tests/` | Tests and the local stack |
-| `docs/` | [Audit](docs/01-existing-system-audit.md) · [Requirements](docs/02-product-requirements.md) · [Architecture](docs/03-system-architecture.md) · [Design](docs/04-design-system.md) · [Database](docs/05-database-design.md) · [Payments](docs/06-payment-architecture.md) · [API](docs/07-api-reference.md) · [Security](docs/08-security-audit.md) · [Tests](docs/09-test-plan.md) · [Performance](docs/10-performance-report.md) · [Accessibility](docs/11-accessibility-report.md) · [SEO](docs/12-seo-audit.md) · [Deployment](docs/13-deployment-guide.md) · [Operations](docs/14-operations-runbook.md) · [Release](docs/15-release-checklist.md) · [Limitations](docs/16-known-limitations.md) · [Changes](docs/17-change-log.md) · [Security migration review](docs/18-security-migration-review.md) |
+| `docs/` | [Audit](docs/01-existing-system-audit.md) · [Requirements](docs/02-product-requirements.md) · [Architecture](docs/03-system-architecture.md) · [Design](docs/04-design-system.md) · [Database](docs/05-database-design.md) · [Payments](docs/06-payment-architecture.md) · [API](docs/07-api-reference.md) · [Security](docs/08-security-audit.md) · [Tests](docs/09-test-plan.md) · [Performance](docs/10-performance-report.md) · [Accessibility](docs/11-accessibility-report.md) · [SEO](docs/12-seo-audit.md) · [Deployment](docs/13-deployment-guide.md) · [Operations](docs/14-operations-runbook.md) · [Release](docs/15-release-checklist.md) · [Limitations](docs/16-known-limitations.md) · [Changes](docs/17-change-log.md) · [Security migration review](docs/18-security-migration-review.md) · [Handoff](docs/19-final-handoff.md) |
 
 ## Two rules
 
