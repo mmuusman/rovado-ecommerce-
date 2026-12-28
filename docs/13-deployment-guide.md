@@ -41,7 +41,12 @@ Checked read-only against the live data beforehand: no negative stock, and all 4
 
 ### 3. Staging
 
-1. `rovado-staging` has all seven migrations. Check it with `npm --prefix tests run staging:guest`, then deploy a Vercel preview against it.
+1. `rovado-staging` has all seven migrations. Check it with `npm --prefix tests run staging:guest`, then deploy a Vercel preview against it:
+   - In Vercel, open the project → Environment Variables. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` with staging's address and public key (Supabase → rovado-staging → API settings). Choose **Preview** only, and the branch `feat/commerce-modernization`. Leave the existing values alone: they belong to the live site.
+   - `VITE_API_URL` stays out until a staging server exists. `VITE_SITE_URL` is not needed: canonical links then name the live address.
+   - New values apply to new builds only, so push a commit or redeploy the preview.
+   - Without these, the preview uses whatever the project already has. Against the live database the build stops, because migrations 2 to 7 are missing there.
+   - Tried locally on 28 December 2026 with exactly these two values: 35 pages built; browsing, search, a guest order and its cancellation worked.
 2. Upload a profile picture and a product photo there as a signed-in person (`npm --prefix tests run staging:signin` covers the first). Visitors are already refused.
    For order emails, set `EMAIL_TEST_RECIPIENT`: outside production every message goes to that address, never to a customer.
 3. Run through [the checklist](15-release-checklist.md), including a real phone.

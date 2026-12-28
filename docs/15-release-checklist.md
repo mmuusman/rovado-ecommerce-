@@ -26,7 +26,7 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 | Rollback | ✅ | ✅ | — | ✅ migration 1 | ⬜ | ⬜ | ⬜ |
 | Backup | ⛔ declined by the owner | — | — | — | — | — | — |
 | Monitoring | 🟡 health checks, logs | ✅ | — | ⬜ | ⬜ | ⬜ | ⬜ |
-| CI | ✅ | ⬜ every command passes on a clean copy; GitHub has not run it | — | — | — | — | — |
+| CI | ✅ | ✅ all 7 jobs passed on GitHub, 28 December 2026 | — | — | — | — | — |
 
 "Security checked" means our own review and attack tests, not an outside audit.
 
