@@ -68,10 +68,10 @@ All from 28 December 2026.
 
 | Check | Result |
 |---|---|
-| GitHub, commit `f335a0d` | 7 of 7 jobs passed |
+| GitHub, commits `f335a0d` and `b61d30e` | 7 of 7 jobs passed on each |
 | Local, same code | 217 database and server tests, 57 unit and component tests, types, lint and format: all pass |
 | Vercel preview, commit `f335a0d` | Built and deployed. Two earlier builds failed because they used the live project |
-| The same build served locally with `vercel.json` rules, using hosted staging | Chrome desktop 37 of 37, Chrome phone 38 of 38, Firefox 32 of 32, Safari's engine 32 of 32: every public page, 404, sign-in walls, wishlist, comparison, theme, automated accessibility. No page errors. Staging was the only outside address |
+| The same build served locally with `vercel.json` rules, using hosted staging | Chrome desktop 37 of 37, Chrome phone 38 of 38, Firefox 32 of 32, Safari's engine 32 of 32: every public page, 404, sign-in walls, wishlist, comparison and theme. Automated accessibility checks on five pages, in Chrome only. No page errors. Staging was the only outside address |
 | Guest order there | Placed and cancelled |
 | Visitor attacks on hosted staging | `staging:guest` passed: prices, orders, roles and private data are refused |
 | Live database, read-only | Orders, products and profiles identical to before migration 1; row rules on every table; no negative stock |
