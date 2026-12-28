@@ -37,7 +37,7 @@ export async function startCluster({ port, dir, restoreFrom } = {}) {
   port ??= await freePort();
   dir ??= fs.mkdtempSync(path.join(os.tmpdir(), "rovado-pg-"));
   const server = new EmbeddedPostgres({
-    databaseDir: dir, user: "postgres", password: "postgres", port, persistent: true,
+    databaseDir: dir, user: "supabase_admin", password: "postgres", port, persistent: true,
     initdbFlags: ["--encoding=UTF8", "--locale=C", "--no-sync"],
     postgresFlags: ["-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", "max_connections=120"],
     onLog: () => {}, onError: () => {},
@@ -45,10 +45,13 @@ export async function startCluster({ port, dir, restoreFrom } = {}) {
   if (restoreFrom) fs.cpSync(restoreFrom, dir, { recursive: true });
   else await server.initialise();
   await server.start();
-  const url = (db) => `postgres://postgres:postgres@127.0.0.1:${port}/${db}`;
-  if (!restoreFrom) await withClient(url("postgres"), (c) => c.query(`
+  const url = (db, role = "postgres") => `postgres://${role}:postgres@127.0.0.1:${port}/${db}`;
+  // As on the hosted project, `postgres` runs the migrations and is not a superuser.
+  if (!restoreFrom) await withClient(url("postgres", "supabase_admin"), (c) => c.query(`
     create role anon nologin noinherit; create role authenticated nologin noinherit;
-    create role service_role nologin noinherit bypassrls; create role supabase_auth_admin nologin noinherit;`));
+    create role service_role nologin noinherit bypassrls; create role supabase_auth_admin nologin noinherit; create role supabase_storage_admin nologin noinherit;
+    create role postgres login password 'postgres' createdb createrole bypassrls;
+    grant anon, authenticated, service_role, supabase_auth_admin, supabase_storage_admin to postgres;`));
   const stop = async ({ keepFiles = false } = {}) => {
     await server.stop();
     if (keepFiles) return;
@@ -67,12 +70,13 @@ export async function withClient(url, fn) {
 /** Builds a database from the shim plus migrations up to and including `until`. */
 export async function buildDatabase(cluster, name, { until, seed = true } = {}) {
   await withClient(cluster.url("postgres"), (c) => c.query(`create database "${name}"`));
+  await withClient(cluster.url(name, "supabase_admin"), (c) => c.query(read(path.join(here, "supabase-shim.sql"))));
   await withClient(cluster.url(name), async (c) => {
-    await c.query(read(path.join(here, "supabase-shim.sql")));
     for (const [i, file] of migrationFiles().entries()) {
       try { await c.query(read(path.join(migrationsDir, file))); } catch (e) {
         throw new Error(`${file}: ${e.message} (position ${e.position ?? "?"}) ${e.where ?? ""}`);
       }
+      if (i === 0) await withClient(cluster.url(name, "supabase_admin"), (a) => a.query("create event trigger ensure_rls on ddl_command_end execute function public.rls_auto_enable()"));
       if (i === 0 && seed) await c.query(read(path.join(here, "legacy-seed.sql")));
       if (until && file.startsWith(until)) break;
     }

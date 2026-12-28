@@ -31,7 +31,7 @@ it("keeps the old admin area working, except deleting a profile", async () => {
   expect((await q(user(ADMIN), "update public.products set price=price where id=1")).rowCount).toBe(1);
   expect((await q(user(ADMIN), "update public.profiles set role='admin' where id=$1", [ROBIN])).rowCount).toBe(1);
   expect(await code(q(user(ADMIN), "delete from public.profiles where id=$1", [ROBIN]))).toBe("42501");
-  expect((await as(db.pool, service(), (c) => c.query("select 1 from public.orders"))).rows.length).toBeGreaterThan(1);
+  expect((await as(db.pool, service(), (c) => rpc(c, "update_order_status_admin", { p_order_id: 1, p_status: "delivered" }))).success).toBe(true);
 });
 it("can be rolled back without reopening the holes", async () => {
   await db.q(fs.readFileSync(new URL("../../supabase/rollback/20261228000100_security_lockdown.down.sql", import.meta.url), "utf8"));

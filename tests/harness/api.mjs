@@ -93,15 +93,23 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
         out = (await q(`select public.${ident(b)}(${keys.map((k, i) => `${ident(k)} => $${i + 1}::${fn.t[fn.n.indexOf(k)] ?? "text"}`).join(",")}) r`, vals)).rows[0].r;
       } else {
         const t = `public.${ident(a)}`; const vals = []; const p = url.searchParams;
-        const cols = (p.get("select") ?? "*") === "*" ? "*" : p.get("select").split(",").map(ident).join(",");
+        // Plain columns, plus one level of related rows such as "*,order_items(*)" resolved through the foreign key.
+        const cols = (await Promise.all((p.get("select") ?? "*").replace(/\s/g, "").split(/,(?![^(]*\))/).map(async (col) => {
+          const m = /^(\w+)\((.+)\)$/.exec(col); if (!m) return col === "*" ? "base.*" : ident(col);
+          const inner = m[2] === "*" ? "*" : m[2].split(",").map(ident).join(",");
+          const [fk] = (await q("select conrelid = $1::regclass as own, (select attname from pg_attribute where attrelid=conrelid and attnum=conkey[1]) col from pg_constraint where contype='f' and ((conrelid=$1::regclass and confrelid=$2::regclass) or (conrelid=$2::regclass and confrelid=$1::regclass))", [`public.${a}`, `public.${m[1]}`])).rows;
+          if (!fk) throw Object.assign(new Error(`No relationship between ${a} and ${m[1]}`), { code: "PGRST200", status: 400 });
+          return fk.own ? `(select to_jsonb(e) from (select ${inner} from public.${ident(m[1])} r where r.id = base.${ident(fk.col)}) e) as ${ident(m[1])}`
+            : `(select coalesce(jsonb_agg(to_jsonb(e)), '[]') from (select ${inner} from public.${ident(m[1])} r where r.${ident(fk.col)} = base.id) e) as ${ident(m[1])}`;
+        }))).join(",");
         if (req.method === "GET" || req.method === "HEAD") {
           const w = where(p, vals);
           const order = p.get("order") ? ` order by ${p.get("order").split(",").map((o) => { const [col, d, n] = o.split("."); return `${ident(col)} ${d === "desc" ? "desc" : "asc"}${n === "nullslast" ? " nulls last" : ""}`; }).join(",")}` : "";
-          const total = prefer.includes("count=exact") ? (await q(`select count(*) n from ${t}${w}`, vals)).rows[0].n : "*";
-          out = (await q(`select ${cols} from ${t}${w}${order}${p.get("limit") ? ` limit ${Number(p.get("limit"))}` : ""}${p.get("offset") ? ` offset ${Number(p.get("offset"))}` : ""}`, vals)).rows;
+          const total = prefer.includes("count=exact") ? (await q(`select count(*) n from ${t} base${w}`, vals)).rows[0].n : "*";
+          out = (await q(`select ${cols} from ${t} base${w}${order}${p.get("limit") ? ` limit ${Number(p.get("limit"))}` : ""}${p.get("offset") ? ` offset ${Number(p.get("offset"))}` : ""}`, vals)).rows;
           headers["Content-Range"] = `${out.length ? `${Number(p.get("offset") ?? 0)}-${Number(p.get("offset") ?? 0) + out.length - 1}` : "*"}/${total}`;
         } else {
-          const ret = prefer.includes("return=representation") ? ` returning ${cols}` : "";
+          const ret = prefer.includes("return=representation") ? ` returning ${cols.replaceAll("base.", "")}` : "";
           const enc = (v) => { vals.push(v !== null && typeof v === "object" && !(Array.isArray(v) && typeof v[0] !== "object" && ["product_ids", "countries", "tags"].includes(enc.col)) ? JSON.stringify(v) : v); return `$${vals.length}`; };
           const set = (o) => Object.entries(o).map(([k, v]) => { enc.col = k; return [ident(k), enc(v)]; });
           if (req.method === "POST") {
@@ -133,7 +141,16 @@ export async function startApi({ dbUrl, port = 0, autoConfirm = true }) {
       if (url.pathname.startsWith("/storage/v1/object/public/")) { const f = uploads.get(url.pathname.split("/public/")[1]); if (!f) return send(404, {}); res.writeHead(200, { ...cors, "Content-Type": f.type }); return res.end(f.raw); }
       const claims = verify(/^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1] ?? req.headers.apikey);
       if (!claims) return send(401, { message: "JWT invalid or expired", code: "PGRST301" });
-      if (url.pathname.startsWith("/storage/v1/object/")) { const key = decodeURIComponent(url.pathname.split("/object/")[1]); uploads.set(key, { raw, type: "image/png" }); return send(200, { Key: key }); }
+      if (url.pathname.startsWith("/storage/v1/object/")) { const key = decodeURIComponent(url.pathname.split("/object/")[1]); 
+        // The database decides who may write where, exactly as Supabase Storage asks it to.
+        const type = /Content-Type: (image\/[\w.+-]+)/i.exec(raw.subarray(0, 4096).toString("latin1"))?.[1] ?? req.headers["content-type"]; const [bucket, ...rest] = key.split("/");
+        const { rows: [b] } = await pool.query("select allowed_mime_types t, file_size_limit l from storage.buckets where id=$1", [bucket]);
+        if (b?.t && !b.t.includes(type)) return send(415, { statusCode: "415", error: "invalid_mime_type", message: `mime type ${type} is not supported` });
+        if (b?.l && raw.length > Number(b.l) + 4096) return send(413, { statusCode: "413", error: "Payload too large", message: "The object exceeded the maximum allowed size" });
+        const c = await pool.connect();
+        try { await c.query("begin"); await c.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify(claims)]); await c.query(`set local role ${ident(claims.role)}`); await c.query("insert into storage.objects (bucket_id,name,owner) values ($1,$2,$3)", [bucket, rest.join("/"), claims.sub ?? null]); await c.query("commit"); }
+        catch (e) { await c.query("rollback"); throw e; } finally { c.release(); }
+        uploads.set(key, { raw, type }); return send(200, { Key: key }); }
       const body = raw.length ? JSON.parse(raw) : undefined;
       if (url.pathname.startsWith("/auth/v1/")) return send(200, await auth(req, url, body, claims));
       if (url.pathname.startsWith("/rest/v1/")) { const { out, headers } = await rest(req, url, body, claims); return send(out === undefined ? 204 : 200, out ?? (url.pathname.includes("/rpc/") ? null : undefined), headers); }

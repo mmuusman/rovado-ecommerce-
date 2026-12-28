@@ -32,12 +32,13 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 ## What only the owner can do
 
 ### Now
-- [ ] Approve migration 1 on the live database. The holes are open today.
+- [ ] Back up the live database (`npm --prefix tests run backup`). There is no backup today.
+- [ ] Approve migration 1 on the live database, after reading [the review](18-security-migration-review.md). The holes are open today.
 - [ ] Turn on leaked-password protection in Supabase.
 - [ ] Delete the demonstration login that was published in the old site (`demo.customer@…`), if it still exists.
 
 ### Before the new site goes live, still in demonstration mode
-- [ ] A backup, restored once into an empty project
+- [ ] That backup restored once into an empty Supabase project
 - [ ] A staging database and preview, and the checks below
 - [ ] Vercel: confirm the root folder and set the four public values
 

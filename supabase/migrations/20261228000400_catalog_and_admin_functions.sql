@@ -275,7 +275,8 @@ begin
   select * into s from public.store_settings for update;
   s := jsonb_populate_record(s, p_changes); s.updated_at := now();
   update public.store_settings set (payment_mode, cod_enabled, card_enabled, guest_checkout_enabled, reservation_minutes, return_window_days, max_qty_per_line, legal_entity_name, postal_address, support_email, support_phone, support_hours, tax_configuration_confirmed, policies_confirmed, payment_webhook_confirmed, catalog_confirmed, require_staff_mfa, updated_at)
-    = (s.payment_mode, s.cod_enabled, s.card_enabled, s.guest_checkout_enabled, s.reservation_minutes, s.return_window_days, s.max_qty_per_line, s.legal_entity_name, s.postal_address, s.support_email, s.support_phone, s.support_hours, s.tax_configuration_confirmed, s.policies_confirmed, s.payment_webhook_confirmed, s.catalog_confirmed, s.require_staff_mfa, s.updated_at);
+    = (s.payment_mode, s.cod_enabled, s.card_enabled, s.guest_checkout_enabled, s.reservation_minutes, s.return_window_days, s.max_qty_per_line, s.legal_entity_name, s.postal_address, s.support_email, s.support_phone, s.support_hours, s.tax_configuration_confirmed, s.policies_confirmed, s.payment_webhook_confirmed, s.catalog_confirmed, s.require_staff_mfa, s.updated_at)
+    where store_settings.id;  -- the hosted API refuses any UPDATE or DELETE without WHERE
   if s.payment_mode = 'live' and private.go_live_blockers() <> '[]' then perform private.fail('NOT_READY', 'The store is not ready to take real orders yet.', private.go_live_blockers()); end if;
   perform private.audit('settings.updated', 'store_settings', 'store', p_changes);
   return public.admin_settings();

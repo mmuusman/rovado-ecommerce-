@@ -24,21 +24,21 @@ The build reads the catalogue from Supabase and **fails if it cannot**, so an em
 
 ### 1. Back up
 
-Take a backup in Supabase (Database → Backups), and a copy you hold yourself:
+The project is on Supabase's free plan, which has **no automatic backups**. Make one:
 
 ```bash
-supabase db dump --db-url "$DB_URL" -f backup-schema.sql
+npm --prefix tests run backup
 ```
 
-```bash
-supabase db dump --db-url "$DB_URL" --data-only -f backup-data.sql
-```
+It asks for the connection string and password, reads the database without writing to it, and saves the structure and data to `rovado-backups` in your user folder. Then it restores the copy into a temporary local database, compares every row and rehearses migration 1 and its undo. Trust it only if it ends with `BACKUP VERIFIED`. The folder holds customer details and password hashes: keep it private.
 
-Restore it into an empty project before continuing. A backup that has never been restored is not a backup.
+It leaves out sessions and one-time codes, so people sign in again after a restore. To restore into a **new, empty** project: run `schema.sql` there, then `npm --prefix tests run backup:restore -- <folder>`. Restoring into a hosted project has not been tried yet; do it on staging first.
+
+The tool is for this first backup: it recognises only the structure that is live today, so it stops working once migration 1 is applied. After that, use a paid plan's daily backups or `pg_dump`.
 
 ### 2. Close the security holes first
 
-This can be done today, before the new site. **Do it before pushing this branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
+Read [the review](18-security-migration-review.md) first: it is a NO-GO until a backup is verified. **Do this before pushing the branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
 
 ```bash
 supabase migration repair --status applied 20260923000000

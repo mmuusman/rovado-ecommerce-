@@ -16,7 +16,8 @@
 - Data download and deletion request
 - Admin: overview, orders, products, returns, support, reviews, customers and staff, offers, delivery and tax, settings, activity log
 - Information pages, 404 and recovery pages
-- 305 automated tests, CI, documentation
+- 315 automated tests, CI, documentation
+- Backup tool that proves its own copy restores; full undo for the security migration
 
 ### Changed
 - Storefront rewritten in TypeScript. Routes, accounts and data kept; nine addresses redirect

@@ -15,3 +15,8 @@ alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+-- `postgres` may use these schemas but owns nothing in them. The hosted project lets it manage storage policies through
+-- the supautils extension, which is not available here; membership of the owning role has the same effect.
+alter table storage.objects owner to supabase_storage_admin; alter table storage.buckets owner to supabase_storage_admin;
+grant usage on schema auth, storage to postgres; grant usage, create on schema extensions to postgres; grant usage, create on schema storage to supabase_storage_admin;
+grant all on all tables in schema auth, storage to postgres with grant option;

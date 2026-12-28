@@ -306,6 +306,8 @@ do $$ declare t text; begin
     execute format('grant all on public.%I to service_role', t);
   end loop;
 end $$;
+-- The hosted project gives service_role no access to the original tables. The payment server needs the order reference for a refund, nothing else.
+grant select (id, public_ref) on public.orders to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
 revoke usage on all sequences in schema public from anon;
 grant usage on sequence public.contacts_id_seq to anon;

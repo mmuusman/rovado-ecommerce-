@@ -6,8 +6,33 @@
 -- Intended behaviour changes: attacks proven in tests/db/01-live-holes.test.mjs
 -- are refused, and simulated card orders are recorded as 'simulated', not 'paid'.
 --
--- Rollback: supabase/rollback/20261228000100_security_lockdown.down.sql
+-- Rollback: supabase/rollback/20261228000100_security_lockdown.down.sql (keeps the holes closed)
+--           supabase/rollback/emergency/20261228000100_restore_original.sql (exactly as before, holes included)
+--
+-- All or nothing. It must run as one transaction, as Supabase migrations and psql -1 do. It fingerprints every
+-- business table first and cancels itself at the end if a single value differs from what is intended.
 -- =============================================================================
+
+set local lock_timeout = '5s';  -- give up rather than hold up shoppers if the tables are busy
+lock table public.products, public.orders, public.order_items, public.profiles, public.reviews, public.categories,
+  public.wishlist, public.addresses, public.contacts in share row exclusive mode;
+
+create function pg_temp.business_data() returns table (name text, row_count bigint, fingerprint text) language plpgsql as $$
+declare t text;
+begin
+  foreach t in array array['products','orders','order_items','profiles','reviews','categories','wishlist','addresses','contacts'] loop
+    -- user_email is the one value this migration clears on purpose (section 7).
+    return query execute format('select %L, count(*), md5(coalesce(string_agg(md5((to_jsonb(x) - ''user_email'')::text), '''' order by md5((to_jsonb(x) - ''user_email'')::text)), '''')) from public.%I x', t, t);
+  end loop;
+  return query select 'auth.users', count(*), md5(coalesce(string_agg(u.id::text || coalesce(u.email, ''), '' order by u.id), '')) from auth.users u;
+  return query select 'storage.objects', count(*), md5(coalesce(string_agg(o.id::text || o.name, '' order by o.id), '')) from storage.objects o;
+end $$;
+create temp table lockdown_before on commit drop as select * from pg_temp.business_data();
+do $$ begin
+  if exists (select 1 from public.reviews r left join auth.users u on u.id = r.user_id where r.user_email is not null and lower(r.user_email) is distinct from lower(u.email)) then
+    raise exception 'Stopped: a review holds an email address that is not on the reviewer''s account, so clearing it would lose data. Nothing was changed.';
+  end if;
+end $$;
 
 -- True only for a request arriving through the public API as a shopper.
 create or replace function public.is_end_user_request() returns boolean
@@ -167,3 +192,11 @@ do $$ declare f text; begin
     end if;
   end loop;
 end $$;
+
+-- Proof that nothing was lost. An exception here undoes everything above.
+do $$ declare v_changed text; begin
+  select string_agg(coalesce(b.name, a.name), ', ') into v_changed from lockdown_before b full join pg_temp.business_data() a using (name)
+  where (b.row_count, b.fingerprint) is distinct from (a.row_count, a.fingerprint);
+  if v_changed is not null then raise exception 'Stopped: data changed in %. Nothing was applied.', v_changed; end if;
+end $$;
+drop function pg_temp.business_data();
