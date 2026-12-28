@@ -46,7 +46,7 @@ Tests never touch the hosted project. They start a real Postgres on this machine
 | 2 | Duplicate checkouts, no duplicate payments | 10 identical submits: 1 order; double click: 1 Stripe session | Pass |
 | 3 | Unverified webhooks change nothing | Bad signature, changed body, old message refused | Pass |
 | 4 | No access to other people's orders | Database and browser tests | Pass |
-| 5 | Customers cannot gain staff rights | Every route tried, including the one that works on the live site today | Pass |
+| 5 | Customers cannot gain staff rights | Every route tried, including the one that worked on the live site until 28 December 2026 | Pass |
 | 6 | Failed payment, no paid order | Database, server and browser tests | Pass |
 | 7 | Refund only once | Simultaneous requests | Pass |
 | 8 | Shipping and tax follow the rules | Both sides of the threshold, by region, rounded to the cent | Pass |

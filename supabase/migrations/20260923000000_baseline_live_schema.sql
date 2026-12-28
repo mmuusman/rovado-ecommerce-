@@ -464,6 +464,8 @@ BEGIN
   );
 END;
 $function$;
+-- Granted by name on live, not only through PUBLIC. Found when the security migration was applied there.
+grant execute on function public.create_order_secure(uuid, jsonb, jsonb, text, text, jsonb) to service_role;
 
 -- Policies as observed.
 create policy "Users can delete own addresses" on public.addresses for delete using (auth.uid() = user_id);

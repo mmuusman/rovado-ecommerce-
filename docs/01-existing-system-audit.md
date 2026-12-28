@@ -3,7 +3,7 @@
 **Baseline:** `main` at `5853ea0`, the site at <https://rovado.vercel.app/>, and the hosted Supabase project (read-only queries). Audited 27–28 December 2026.
 **Method:** source review, live pages at desktop and 375 px, HTTP responses, catalogue queries, and attacks run against a local replica of the live database schema. No attack, order or write was made against production.
 
-Old source files are quoted as they are on `main`. "Fixed" means fixed on `feat/commerce-modernization`. **The live site and database are unchanged until the owner releases this branch.**
+Old source files are quoted as they are on `main`. "Fixed" means fixed on `feat/commerce-modernization`. **The live database received the first migration on 28 December 2026, which closes the findings marked "Closed on live". The live website is still the old one until the owner releases this branch.**
 
 ## 1. Inventory
 
@@ -58,14 +58,14 @@ React 18.3, React Router 6, Vite 5, Tailwind 3, Lucide, supabase-js, `@stripe/st
 
 | ID | Location | Finding and evidence | Impact on people | Fix | Verified by | Status |
 |---|---|---|---|---|---|---|
-| S-01 | `profiles_update_own` policy | A signed-in customer can set `role = 'admin'` on their own profile. Attack succeeds on the replica | Anyone can take over the store and all customer data | Trigger refuses role changes; roles change only through `admin_set_role` | `01-live-holes`, `04-permissions` | Fixed, **live until migrated** |
-| S-02 | `update_order_status_admin()` | Callable without signing in, no permission check. Attack succeeds | A stranger can mark any order delivered or cancelled | Permission check, then removed after release | `01-live-holes` | Fixed, **live until migrated** |
-| S-03 | `get_order_details()` | Returns any order by number, without signing in, with name, address, phone and email. Order numbers count up from 1 | Every customer's personal details can be harvested | Owner or staff only; new public references are random | `01-live-holes` | Fixed, **live until migrated** |
-| S-04 | `create_order_secure()` | Trusts the buyer id, the price of unknown items and the payment result sent by the browser | Orders in other people's names, for $0.01, marked paid | Prices, totals, tax and identity come from the database | `01-live-holes`, `02-checkout-stock` | Fixed, **live until migrated** |
-| S-05 | `orders_insert` policy, `payment_status` default | A customer can insert an order row directly, already "paid" and "delivered" | False orders shipped as if paid | Direct writes to orders revoked | `01-live-holes` | Fixed, **live until migrated** |
+| S-01 | `profiles_update_own` policy | A signed-in customer can set `role = 'admin'` on their own profile. Attack succeeds on the replica | Anyone can take over the store and all customer data | Trigger refuses role changes; roles change only through `admin_set_role` | `01-live-holes`, `04-permissions` | Fixed. **Closed on live 28 December 2026** |
+| S-02 | `update_order_status_admin()` | Callable without signing in, no permission check. Attack succeeds | A stranger can mark any order delivered or cancelled | Permission check, then removed after release | `01-live-holes` | Fixed. **Closed on live 28 December 2026** |
+| S-03 | `get_order_details()` | Returns any order by number, without signing in, with name, address, phone and email. Order numbers count up from 1 | Every customer's personal details can be harvested | Owner or staff only; new public references are random | `01-live-holes` | Fixed. **Closed on live 28 December 2026** |
+| S-04 | `create_order_secure()` | Trusts the buyer id, the price of unknown items and the payment result sent by the browser | Orders in other people's names, for $0.01, marked paid | Prices, totals, tax and identity come from the database | `01-live-holes`, `02-checkout-stock` | Fixed. **Closed on live 28 December 2026** |
+| S-05 | `orders_insert` policy, `payment_status` default | A customer can insert an order row directly, already "paid" and "delivered" | False orders shipped as if paid | Direct writes to orders revoked | `01-live-holes` | Fixed. **Closed on live 28 December 2026** |
 | S-06 | `Checkout.jsx:258`, `paymentRoutes.js:41-119`, `stripeService.js:241-283` | Card number and security code sent to a custom endpoint; success invented; browser reports "succeeded" | Card data mishandled; orders look paid when nobody paid | Code removed. Card entry only on Stripe's page; paid only after a signed webhook | `02-payments`, `payments.spec` | Fixed |
 | S-07 | `paymentRoutes.js:220` | Transaction list readable by anyone who reaches the server | Financial data exposed | Removed | Code search | Fixed |
-| S-08 | `create_order_secure()` | Stock read without a lock. Two buyers bought the same last unit on the replica | Overselling | Row locks in a fixed order, plus a database rule against negative stock | 40 shoppers, 7 units, 7 sold | Fixed, **live until migrated** |
+| S-08 | `create_order_secure()` | Stock read without a lock. Two buyers bought the same last unit on the replica | Overselling | Row locks in a fixed order, plus a database rule against negative stock | 40 shoppers, 7 units, 7 sold | Fixed. **Closed on live 28 December 2026** |
 | S-09 | `backend/.env` | `SUPABASE_SERVICE_ROLE_KEY` holds the public anon key; Stripe keys are placeholders | Server cannot work securely | The server detects this and keeps payments off | `01-config` | **Owner must supply real keys** |
 | S-10 | `auto_confirm_user()` trigger | Every sign-up is confirmed without an email check | Accounts can be opened with someone else's address | Removal prepared, needs an email provider first | — | **Open, owner action** |
 
@@ -91,11 +91,11 @@ React 18.3, React Router 6, Vite 5, Tailwind 3, Lucide, supabase-js, `@stripe/st
 | Q-05 | Three different addresses and conflicting phone numbers (Brooklyn twice, Islamabad) | Removed; shown only once staff enter real details | **Owner must supply** |
 | Q-06 | No security headers except HSTS | Policy without inline scripts, plus the usual set | Fixed |
 | Q-07 | Vulnerable dependencies (5) | Updated; 0 remain | Fixed |
-| Q-08 | Functions with a changeable search path (Supabase advisor) | Fixed path on every function | Fixed, live until migrated |
+| Q-08 | Functions with a changeable search path (Supabase advisor) | Fixed path on every function | Fixed. Closed on live 28 December 2026 |
 | Q-09 | Leaked-password protection is off (Supabase advisor) | Dashboard setting | **Owner action** |
 | Q-10 | Product photos are loaded from other companies' sites; no licence on record | Host licensed photos | **Owner must supply** |
-| Q-11 | Reviewers' email addresses are public | Column emptied and closed | Fixed, live until migrated |
-| Q-12 | Any signed-in user can delete anyone's profile picture | Owner's folder only | Fixed, live until migrated |
+| Q-11 | Reviewers' email addresses are public | Column emptied and closed | Fixed. Closed on live 28 December 2026 |
+| Q-12 | Any signed-in user can delete anyone's profile picture | Owner's folder only | Fixed. Closed on live 28 December 2026 |
 
 ### P3
 

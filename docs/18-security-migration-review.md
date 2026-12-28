@@ -2,17 +2,28 @@
 
 Subject: [`20261228000100_security_lockdown.sql`](../supabase/migrations/20261228000100_security_lockdown.sql) on the hosted database. Reviewed 28 December 2026.
 
-## Decision
+## Decision and result
 
-**GO, once the owner approves this exact file for the live database.** It passed every local check and a full rehearsal on a second hosted project. It deletes no stored data.
+**Applied to the live database on 28 December 2026, with the owner's approval of this exact file.** The recommendation was GO after every local check and a full rehearsal on a second hosted project.
 
-**Accepted risk: there is no backup of the live database.** The owner decided on 28 December 2026 not to make one. The file cancels itself if any stored value changes, and the emergency script reverses it exactly. Neither helps if something outside this file damages the data.
+**Accepted risk: there is no backup of the live database.** The owner decided on 28 December 2026 not to make one. The emergency script reverses this file, but does not help if something else damages the data.
 
-Waiting has a cost: until it is applied, anyone can read and change any order, and any customer can become an administrator.
+| Checked on live | Result |
+|---|---|
+| Just before | Structure identical to the tested starting point, all rows as recorded earlier |
+| Applied text | Identical to the repository file. Recorded by Supabase as `20261228154021 security_lockdown` |
+| Orders, order items, products, profiles | Every value identical: 40, 49, 18 and 29 rows |
+| Other tables, logins and files | Same numbers of rows. The migration compared every value itself and would have cancelled |
+| Reviews | Identical except the public email, which is now in `private.review_emails` |
+| Structure | 11 of 12 groups as predicted. The other differs by one permission, explained below |
+| Visitor through the web API | 0 orders, 0 order items, 0 profiles, no email. Opening an order, changing a status and ordering without signing in: refused |
+| 28 customers | Each sees exactly their own orders. 0 of 1,095 attempts on other orders succeeded. All 25 own orders open |
+| Administrator | Sees all 40 orders and 29 profiles |
+| Live website | Home, a product, sign-in, registration, contact and cart load without a database error |
 
-## Status of the live database
+Attacks that would write were not tried on live. The rules that stop them are the same, character for character, as the ones tested on staging. The customer and administrator rows were read inside the database with each person's identity, not through a signed-in browser.
 
-Untouched. An attempt on 28 December expired while waiting for confirmation and never ran. Checked last on the evening of 28 December, after all staging work: nothing is applied, the structure checksum is `cf5f3ba79270daedcd7374c21e144346`, identical to the local copy, and orders, order items, products and profiles have the same checksums as before the attempt.
+**The one difference.** The private server role keeps permission to run `create_order_secure`. On live it had been granted by name; the test copies had it only through "everyone", and the comparison looked at who could run a function, not why. It opens nothing: shoppers cannot use that role, and the function refuses any caller who is not a signed-in customer. It was left alone, because the approval covered this file only. With that permission added, the local copy gives live's checksum exactly: `3252a613d59203c28c84ed50b52d7c8f`.
 
 ## Every destructive-looking operation
 
@@ -105,15 +116,11 @@ The customer and staff rows were run inside the hosted database with each person
 1. **A real sign-in and picture upload on a hosted project.** The rules behind them are tested; Supabase's sign-in service and file storage with a signed-in customer are not. To check:
    1. In the Supabase dashboard open **rovado-staging** → Authentication → Users → Add user → Create new user. Use an invented address and a new password, and tick **Auto Confirm User**.
    2. Run `npm --prefix tests run staging:signin` and enter them. It should end with `SIGN-IN AND STORAGE VERIFIED`.
-2. **How it behaves on the real data.** Live has the same structure as staging, but its rows are the owner's own. The self-check covers that: any unexpected change cancels everything.
+2. **The live site with a real account.** Someone who has one should sign in, open an order and save an address.
 
-## Applying it, once approved
+## If something turns out to be wrong
 
-1. Compare live's structure with the record (`tests/harness/catalog.sql`). Stop if it differs.
-2. Apply this one file. Supabase asks the owner to confirm, and the request expires after 10 minutes. Check that it names the live project.
-3. The structure checksum must become `f36e5ba32a79e1828ad1c474a191f8a1`, and row counts must match.
-4. Try the attacks as a visitor, reading only. The owner signs in on the live site, opens an order and, if they wish, places a cash order; it becomes a real record.
-5. If the shop is unusable, run the emergency script, then investigate.
+If the shop is unusable, run the [emergency script](../supabase/rollback/emergency/20261228000100_restore_original.sql). It brings the holes back, so correct the cause and apply the migration again the same day.
 
 ## Exact difference
 
@@ -129,7 +136,7 @@ The complete SQL is the migration file. Its effect on the structure:
 - grant   order_items   visitor: insert                     customer: insert, update
 - grant   profiles      customer: delete
 - grant   all 9 tables  visitor and customer: truncate, references, trigger
-- execute create_order_secure                               visitor, service_role, supabase_auth_admin
+- execute create_order_secure                               visitor, supabase_auth_admin
 - execute get_order_details, update_order_status_admin      visitor, supabase_auth_admin
 - execute handle_new_user, auto_confirm_user                everyone except supabase_auth_admin
 - execute rls_auto_enable                                   everyone
@@ -156,5 +163,6 @@ The complete SQL is the migration file. Its effect on the structure:
 | Later migrations overwrote old category and product names without a copy | Migration 2, not applied | Fixed: originals are kept in `private.backup_20261228_*` |
 | Access rules were asked again for every row, which made order lists slow with many orders | Found by Supabase's own check on staging | Fixed in migration 7 |
 | Two functions kept for the old site did not ask for the two-step code, so a stolen password could still open orders of someone who had turned it on | Migration 2, not applied to live | Fixed; the test fails without it. Every other function a customer can call was checked |
+| The server role's permission to run the old checkout was granted by name on live | Test baseline, found while applying | Fixed: the copy now gives live's checksum |
 | "Send again" reused the old duplicate-protection key, so the provider could refuse a corrected email | Migration 5, not applied to live | Fixed and tested |
 | The guide relied on `supabase db dump`, which needs Docker | Deployment guide | Replaced by a tested, optional tool |

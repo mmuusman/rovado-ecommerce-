@@ -2,7 +2,7 @@
 
 Scope: storefront, server, database rules, configuration. Guided by the OWASP Top 10. This is an internal review with automated attack tests, not an outside penetration test.
 
-**The live site still has the P0 problems in [01](01-existing-system-audit.md) until the first migration is applied.** That migration works with the current site and can go first.
+**The database problems rated P0 in [01](01-existing-system-audit.md) were closed on the live project on 28 December 2026** by the first migration. The live website is still the old one: it still shows its imitation card form (S-06) until the new site is released, and new sign-ups are still confirmed without an email check (S-10).
 
 ## Who might attack, and what stops them
 
@@ -58,7 +58,7 @@ Checked in the database on every request. The menu only hides what would be refu
 
 | Risk | Level | Action |
 |---|---|---|
-| Live database not migrated | Critical | Owner approves migration 1 |
+| The old website still shows a card form that charges nothing. Orders from it say "simulated" | High until the new site is released | Release the new site |
 | Email addresses are not verified at sign-up | High before live orders | Connect an email provider, then remove the auto-confirm trigger |
 | No backup of the live database | High, **accepted by the owner** on 28 December 2026 | A paid Supabase plan would add daily copies |
 | Leaked-password protection off | Medium | Turn on in Supabase, Authentication settings |

@@ -24,19 +24,20 @@ The build reads the catalogue from Supabase and **fails if it cannot**, so an em
 
 ### 1. Backup: declined
 
-The project is on Supabase's free plan, which has **no automatic backups**, and the owner decided on 28 December 2026 not to make one. What protects the data instead: every migration only adds or relabels, originals of relabelled values are kept in the `private` schema, migration 1 cancels itself if a value changes, and each step has a tested undo. None of that helps against damage from outside these files. If the owner changes their mind, `npm --prefix tests run backup` makes and checks a copy; it works only until migration 1 is applied.
+The project is on Supabase's free plan, which has **no automatic backups**, and the owner decided on 28 December 2026 not to make one. What protects the data instead: every migration only adds or relabels, originals of relabelled values are kept in the `private` schema, migration 1 cancels itself if a value changes, and each step has a tested undo. None of that helps against damage from outside these files. If the owner changes their mind, `npm --prefix tests run backup` makes and checks a copy; it was written for the database before migration 1 and would need adjusting now.
 
-### 2. Close the security holes first
+### 2. Close the security holes first: done
 
-Read [the review](18-security-migration-review.md) first. It needs the owner's approval. **Do this before pushing the branch:** the repository is public, and the audit and tests describe attacks that work until this is applied.
+`20261228000100_security_lockdown.sql` was applied to the live project on 28 December 2026 with the owner's approval; results are in [the review](18-security-migration-review.md). Supabase recorded it under its own number. Before using the Supabase command line on live for the first time, correct the history, or it will try to apply both files again:
 
 ```bash
-supabase migration repair --status applied 20260923000000
+supabase migration repair --status applied 20260923000000 20261228000100
+supabase migration repair --status reverted 20261228154021
 ```
 
-Then apply only `20261228000100_security_lockdown.sql`. Check on the live site: sign in, open an order, add an address, place an order. The old site already asks people to sign in before checkout, so they notice nothing. Card orders are recorded as "simulated" instead of "paid". In the old admin area "Delete user" is refused: it only removed the profile and left the login working. Profile pictures must be JPEG, PNG or WebP.
+Still to check on the live site, by someone with an account: sign in, open an order, add an address. The old site already asks people to sign in before checkout, so they notice nothing. Card orders are recorded as "simulated" instead of "paid". In the old admin area "Delete user" is refused: it only removed the profile and left the login working. Profile pictures must be JPEG, PNG or WebP.
 
-Checked read-only against the live data on 28 December 2026: no negative stock, all 4 profile pictures are in their owners' folders, nothing is applied yet.
+Checked read-only against the live data beforehand: no negative stock, and all 4 profile pictures are in their owners' folders.
 
 ### 3. Staging
 

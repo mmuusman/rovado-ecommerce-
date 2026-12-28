@@ -3,6 +3,7 @@
 ## 2.0.0 (unreleased, branch `feat/commerce-modernization`)
 
 ### Security
+- The first migration is live since 28 December 2026. Everything else here is unreleased.
 - Closed: customers could make themselves administrators; visitors could read any order and change its status; orders could be created with any price or as paid; reviewers' emails were public; profile pictures could be replaced by anyone.
 - Removed all code that handled card numbers or invented payment results.
 - Two-step verification is enforced by the database for everyone who turns it on. Before, only the sign-in page asked for the code, so a stolen password was enough through the API.

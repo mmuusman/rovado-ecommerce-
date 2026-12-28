@@ -8,7 +8,7 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 
 | Area | Implemented | Tested | Security checked | Staging | Approved | Deployed | Verified live |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Security lockdown (migration 1) | ✅ | ✅ attacks refused, old site works | ✅ | ✅ applied, undone, re-applied, twice; 🟡 sign-in check left | ⬜ | ⬜ | ⬜ |
+| Security lockdown (migration 1) | ✅ | ✅ attacks refused, old site works | ✅ | ✅ applied, undone, re-applied, twice; 🟡 sign-in check left | ✅ 28 December 2026 | ✅ 28 December 2026 | ✅ reads and refusals; 🟡 not yet by a signed-in person |
 | Catalogue, search, product pages | ✅ | ✅ | ✅ | 🟡 database, not the site | ⬜ | ⬜ | ⬜ |
 | Cart, wishlist, compare | ✅ | ✅ | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | Checkout and orders, demonstration | ✅ | ✅ | ✅ | 🟡 database, not the site | ⬜ | ⬜ | ⬜ |
@@ -34,7 +34,8 @@ Status on 28 December 2026. ✅ with evidence · 🟡 partly · ⬜ not done
 
 ### Now
 - [ ] Optional: run the sign-in check on staging (`npm --prefix tests run staging:signin`, steps in [the review](18-security-migration-review.md)).
-- [ ] Approve migration 1 on the live database, after reading [the review](18-security-migration-review.md). The holes are open today.
+- [x] Migration 1 on the live database: approved and applied on 28 December 2026 ([results](18-security-migration-review.md)).
+- [ ] Sign in on the live site, open an order and save an address.
 - [ ] Turn on leaked-password protection in Supabase.
 - [ ] Delete the demonstration login that was published in the old site (`demo.customer@…`), if it still exists.
 
