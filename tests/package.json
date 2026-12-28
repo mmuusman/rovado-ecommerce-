@@ -1,0 +1,25 @@
+{
+  "name": "rovado-tests",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Database, integration and end-to-end tests. Runs a real local Postgres; never touches the hosted project.",
+  "scripts": {
+    "test:db": "vitest run --config vitest.config.mjs",
+    "stack": "node harness/dev-stack.mjs",
+    "e2e": "playwright test",
+    "backup": "node tools/backup.mjs backup",
+    "backup:check": "node tools/backup.mjs check",
+    "backup:restore": "node tools/backup.mjs restore",
+    "staging:guest": "node tools/staging-guest.mjs",
+    "staging:signin": "node tools/staging-signin.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "embedded-postgres": "^17.12.0-beta.19",
+    "lighthouse": "^13.9.1",
+    "pg": "^8.23.1",
+    "vitest": "^5.1.2"
+  }
+}

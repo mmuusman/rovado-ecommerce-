@@ -1,51 +1,20 @@
-import express from "express";
-import cors from "cors";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
+import { createApp } from "./app.js";
+import { geminiGenerator } from "./assistant.js";
+import { loadConfig } from "./config.js";
+import { createMailer } from "./emails.js";
+import { logError } from "./http.js";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-dotenv.config({ path: path.resolve(__dirname, "../.env") });
+const config = loadConfig();
+for (const p of config.problems) console.warn(`[config] ${p}`);
+const { app, serviceDb } = createApp(config, { generate: config.assistantReady ? await geminiGenerator(config) : undefined });
 
-import chatRoutes from "./routes/chatRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import dealsRoutes from "./routes/dealsRoutes.js";
-import paymentRoutes from "./routes/paymentRoutes.js";
+const server = app.listen(config.port, () => console.log(`ROVADO API on port ${config.port} (payments ${config.paymentsReady ? "on" : "off"}, emails ${config.emailsReady ? "on" : "off"}, assistant ${config.assistantReady ? "on" : "off"})`));
 
-const app = express();
-app.use(cors());
-app.use(express.json());
+// Returns stock held by abandoned payments. Safe to run on several instances at once.
+const sweep = config.paymentsReady ? setInterval(() => serviceDb.rpc("release_expired_reservations").catch((e) => logError("reservations", e)), 60_000) : null;
 
-// Health check
-app.get("/api/health", (_req, res) => {
-  res.json({
-    status: "ok",
-    service: "Rovado E-Commerce Backend",
-    time: new Date().toISOString(),
-  });
-});
+// Sends order emails. Several instances can do this at once: the database hands each message to only one.
+const deliver = config.emailsReady ? createMailer({ config, db: serviceDb }) : null;
+const mail = deliver ? setInterval(() => deliver().catch((e) => logError("emails", e)), 15_000) : null;
 
-// Mount Routes
-app.use("/api/chat", chatRoutes);
-app.use("/api/admin", adminRoutes);
-app.use("/api/deals", dealsRoutes);
-app.use("/api/payment", paymentRoutes);
-
-
-// Global Error Handler & Invalid JSON parser handling
-app.use((err, _req, res, _next) => {
-  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
-    return res.status(400).json({
-      error: "Invalid JSON payload received.",
-      tip: "In Windows PowerShell, format JSON with @{ message = '...' } | ConvertTo-Json or run: npm test",
-      details: err.message,
-    });
-  }
-  console.error("[server] Unhandled error:", err);
-  return res.status(500).json({ error: "Internal server error", message: err.message });
-});
-
-const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
-  console.log(`🚀 Rovado Backend API listening on http://localhost:${PORT}`);
-});
+for (const signal of ["SIGTERM", "SIGINT"]) process.on(signal, () => { clearInterval(sweep); clearInterval(mail); server.close(() => process.exit(0)); });

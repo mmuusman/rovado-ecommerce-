@@ -1,0 +1,382 @@
+{
+ "rls": {
+  "orders": true,
+  "reviews": true,
+  "contacts": true,
+  "products": true,
+  "profiles": true,
+  "wishlist": true,
+  "addresses": true,
+  "categories": true,
+  "order_items": true
+ },
+ "columns": {
+  "orders": "efaca79b4e3a1d67a4e12e0a7151319b",
+  "reviews": "b46c926ebea4b106697d88ba018e6ae9",
+  "contacts": "64bc9c4f7715fef7ae934d0ef0c51d66",
+  "products": "af5432104898d38a41bb33c164c6056a",
+  "profiles": "e968f86f33077d4565a18e0ee40648d7",
+  "wishlist": "e748abb8436f908992e074ef2c10b757",
+  "addresses": "beb875dc1344771a05c9010e747d265b",
+  "categories": "27b1ffa378815eb85385e11823614da3",
+  "order_items": "9299c9da9a51f37612a5f702c27074aa"
+ },
+ "indexes": [
+  "CREATE INDEX orders_user_idx ON public.orders USING btree (user_id)",
+  "CREATE INDEX products_active_idx ON public.products USING btree (is_active)",
+  "CREATE INDEX products_category_idx ON public.products USING btree (category)",
+  "CREATE INDEX reviews_product_idx ON public.reviews USING btree (product_id)",
+  "CREATE INDEX reviews_user_idx ON public.reviews USING btree (user_id)",
+  "CREATE UNIQUE INDEX addresses_pkey ON public.addresses USING btree (id)",
+  "CREATE UNIQUE INDEX categories_pkey ON public.categories USING btree (id)",
+  "CREATE UNIQUE INDEX categories_slug_key ON public.categories USING btree (slug)",
+  "CREATE UNIQUE INDEX contacts_pkey ON public.contacts USING btree (id)",
+  "CREATE UNIQUE INDEX order_items_pkey ON public.order_items USING btree (id)",
+  "CREATE UNIQUE INDEX orders_pkey ON public.orders USING btree (id)",
+  "CREATE UNIQUE INDEX products_pkey ON public.products USING btree (id)",
+  "CREATE UNIQUE INDEX profiles_pkey ON public.profiles USING btree (id)",
+  "CREATE UNIQUE INDEX reviews_pkey ON public.reviews USING btree (id)",
+  "CREATE UNIQUE INDEX wishlist_pkey ON public.wishlist USING btree (id)",
+  "CREATE UNIQUE INDEX wishlist_user_id_product_id_key ON public.wishlist USING btree (user_id, product_id)"
+ ],
+ "policies": [
+  "public.addresses | Users can delete own addresses | DELETE | {public} | (auth.uid() = user_id)",
+  "public.addresses | Users can insert own addresses | INSERT | {public} | (auth.uid() = user_id)",
+  "public.addresses | Users can update own addresses | UPDATE | {public} | (auth.uid() = user_id)",
+  "public.addresses | Users can view own addresses | SELECT | {public} | (auth.uid() = user_id)",
+  "public.categories | Public can view active categories | SELECT | {public} | (is_active = true)",
+  "public.contacts | Admins can read contacts | SELECT | {authenticated} | is_admin()",
+  "public.contacts | Anyone can submit contact | INSERT | {anon,authenticated} | true",
+  "public.order_items | order_items_insert | INSERT | {public} | (EXISTS ( SELECT 1 FROM orders o WHERE ((o.id = order_items.order_id) AND ((o.user_id = auth.uid()) OR is_admin()))))",
+  "public.order_items | order_items_select | SELECT | {public} | (EXISTS ( SELECT 1 FROM orders o WHERE ((o.id = order_items.order_id) AND ((o.user_id = auth.uid()) OR is_admin()))))",
+  "public.orders | orders_admin_update | UPDATE | {public} | is_admin()",
+  "public.orders | orders_insert | INSERT | {public} | ((auth.uid() = user_id) OR is_admin())",
+  "public.orders | orders_select | SELECT | {public} | ((auth.uid() = user_id) OR is_admin())",
+  "public.products | products_admin_all | ALL | {public} | is_admin() | is_admin()",
+  "public.products | products_select_all | SELECT | {public} | true",
+  "public.profiles | profiles_admin_all | ALL | {public} | is_admin() | is_admin()",
+  "public.profiles | profiles_insert_own | INSERT | {authenticated} | (auth.uid() = id)",
+  "public.profiles | profiles_select | SELECT | {public} | ((auth.uid() = id) OR is_admin())",
+  "public.profiles | profiles_update_own | UPDATE | {authenticated} | (auth.uid() = id) | (auth.uid() = id)",
+  "public.reviews | Anyone can read reviews | SELECT | {public} | true",
+  "public.reviews | Users can create own review | INSERT | {authenticated} | (auth.uid() = user_id)",
+  "public.reviews | Users can delete own review | DELETE | {authenticated} | (auth.uid() = user_id)",
+  "public.reviews | Users can update own review | UPDATE | {authenticated} | (auth.uid() = user_id) | (auth.uid() = user_id)",
+  "public.wishlist | Users can delete from own wishlist | DELETE | {authenticated} | (auth.uid() = user_id)",
+  "public.wishlist | Users can insert into own wishlist | INSERT | {authenticated} | (auth.uid() = user_id)",
+  "public.wishlist | Users can view own wishlist | SELECT | {authenticated} | (auth.uid() = user_id)",
+  "storage.objects | avatars delete for authenticated | DELETE | {authenticated} | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars insert for authenticated | INSERT | {authenticated} | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars update for authenticated | UPDATE | {authenticated} | (bucket_id = 'avatars'::text) | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars_delete_auth | DELETE | {authenticated} | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars_insert_auth | INSERT | {authenticated} | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars_select_public | SELECT | {public} | (bucket_id = 'avatars'::text)",
+  "storage.objects | avatars_update_auth | UPDATE | {authenticated} | (bucket_id = 'avatars'::text) | (bucket_id = 'avatars'::text)"
+ ],
+ "triggers": [
+  "CREATE TRIGGER on_auth_user_created AFTER INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION handle_new_user()",
+  "CREATE TRIGGER on_auth_user_created_auto_confirm BEFORE INSERT ON auth.users FOR EACH ROW EXECUTE FUNCTION auto_confirm_user()"
+ ],
+ "functions": {
+  "is_admin()": "402ccb6dde0f0ac7bc8bbee51c475f41",
+  "handle_new_user()": "26c79b1e6332c6d1caf94e5fb42dda43",
+  "rls_auto_enable()": "6998ea6b4c2480f5d2e34b5dcf3f8d36",
+  "auto_confirm_user()": "5631f2c5c8edfaff0059741565b61987",
+  "get_order_details(bigint)": "1494ad63f37e40474b12f6b195785d43",
+  "update_order_status_admin(bigint,text,text)": "16db118a3968b7fbae8958b538464d26",
+  "create_order_secure(uuid,jsonb,jsonb,text,text,jsonb)": "adcf190f0ef3fb52e9e2d23429367c3a"
+ },
+ "constraints": [
+  "addresses FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+  "addresses PRIMARY KEY (id)",
+  "categories PRIMARY KEY (id)",
+  "categories UNIQUE (slug)",
+  "contacts PRIMARY KEY (id)",
+  "order_items FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE",
+  "order_items PRIMARY KEY (id)",
+  "orders CHECK ((status = ANY (ARRAY['pending'::text, 'processing'::text, 'paid'::text, 'shipped'::text, 'out_for_delivery'::text, 'delivered'::text, 'cancelled'::text])))",
+  "orders FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+  "orders FOREIGN KEY (user_id) REFERENCES profiles(id) ON DELETE SET NULL",
+  "orders PRIMARY KEY (id)",
+  "products PRIMARY KEY (id)",
+  "profiles CHECK ((role = ANY (ARRAY['customer'::text, 'admin'::text])))",
+  "profiles FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE",
+  "profiles PRIMARY KEY (id)",
+  "reviews CHECK (((rating >= 1) AND (rating <= 5)))",
+  "reviews FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE",
+  "reviews FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+  "reviews PRIMARY KEY (id)",
+  "wishlist FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE",
+  "wishlist FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+  "wishlist PRIMARY KEY (id)",
+  "wishlist UNIQUE (user_id, product_id)"
+ ],
+ "table_grants": {
+  "orders": {
+   "anon": "INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "reviews": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "contacts": {
+   "anon": "INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "products": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "profiles": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "wishlist": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "addresses": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "categories": {
+   "anon": "MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE",
+   "supabase_auth_admin": "DELETE,INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "order_items": {
+   "anon": "INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE",
+   "service_role": "MAINTAIN,REFERENCES,TRIGGER,TRUNCATE",
+   "authenticated": "INSERT,MAINTAIN,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE"
+  },
+  "orders_id_seq": {
+   "anon": "SELECT,USAGE",
+   "authenticated": "SELECT,USAGE",
+   "supabase_auth_admin": "SELECT,USAGE"
+  },
+  "reviews_id_seq": {
+   "anon": "SELECT,USAGE",
+   "authenticated": "SELECT,USAGE"
+  },
+  "contacts_id_seq": {
+   "anon": "SELECT,USAGE",
+   "authenticated": "SELECT,USAGE"
+  },
+  "products_id_seq": {
+   "anon": "SELECT,USAGE",
+   "authenticated": "SELECT,USAGE",
+   "supabase_auth_admin": "SELECT,USAGE"
+  },
+  "categories_id_seq": {
+   "authenticated": "SELECT,USAGE"
+  },
+  "order_items_id_seq": {
+   "anon": "SELECT,USAGE",
+   "authenticated": "SELECT,USAGE",
+   "supabase_auth_admin": "SELECT,USAGE"
+  }
+ },
+ "avatars_bucket": {
+  "public": true,
+  "file_size_limit": 5242880,
+  "allowed_mime_types": null
+ },
+ "default_grants": [
+  [
+   "S",
+   "authenticated",
+   "SELECT"
+  ],
+  [
+   "S",
+   "authenticated",
+   "USAGE"
+  ],
+  [
+   "r",
+   "anon",
+   "MAINTAIN"
+  ],
+  [
+   "r",
+   "anon",
+   "REFERENCES"
+  ],
+  [
+   "r",
+   "anon",
+   "SELECT"
+  ],
+  [
+   "r",
+   "anon",
+   "TRIGGER"
+  ],
+  [
+   "r",
+   "anon",
+   "TRUNCATE"
+  ],
+  [
+   "r",
+   "authenticated",
+   "DELETE"
+  ],
+  [
+   "r",
+   "authenticated",
+   "INSERT"
+  ],
+  [
+   "r",
+   "authenticated",
+   "MAINTAIN"
+  ],
+  [
+   "r",
+   "authenticated",
+   "REFERENCES"
+  ],
+  [
+   "r",
+   "authenticated",
+   "SELECT"
+  ],
+  [
+   "r",
+   "authenticated",
+   "TRIGGER"
+  ],
+  [
+   "r",
+   "authenticated",
+   "TRUNCATE"
+  ],
+  [
+   "r",
+   "authenticated",
+   "UPDATE"
+  ],
+  [
+   "r",
+   "service_role",
+   "MAINTAIN"
+  ],
+  [
+   "r",
+   "service_role",
+   "REFERENCES"
+  ],
+  [
+   "r",
+   "service_role",
+   "TRIGGER"
+  ],
+  [
+   "r",
+   "service_role",
+   "TRUNCATE"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "DELETE"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "INSERT"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "MAINTAIN"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "REFERENCES"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "SELECT"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "TRIGGER"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "TRUNCATE"
+  ],
+  [
+   "r",
+   "supabase_auth_admin",
+   "UPDATE"
+  ]
+ ],
+ "event_triggers": [
+  "ensure_rls ddl_command_end rls_auto_enable"
+ ],
+ "function_execute": {
+  "is_admin()": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "handle_new_user()": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "rls_auto_enable()": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "auto_confirm_user()": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "get_order_details(bigint)": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "update_order_status_admin(bigint,text,text)": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ],
+  "create_order_secure(uuid,jsonb,jsonb,text,text,jsonb)": [
+   "anon",
+   "authenticated",
+   "service_role",
+   "supabase_auth_admin"
+  ]
+ }
+}
